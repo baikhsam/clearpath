@@ -8,7 +8,13 @@ import { useEffect } from "react";
  */
 export function DocTitle({ title }: { title: string }) {
   useEffect(() => {
-    document.title = `${title} · ClearPath Review`;
+    const want = `${title} · ClearPath Review`;
+    const apply = () => { if (document.title !== want) document.title = want; };
+    apply();
+    // Next writes the page's static title on navigation, sometimes after this runs. Win that race.
+    const watch = new MutationObserver(apply);
+    watch.observe(document.head, { subtree: true, childList: true, characterData: true });
+    return () => watch.disconnect();
   }, [title]);
   return null;
 }
