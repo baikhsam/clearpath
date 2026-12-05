@@ -36,6 +36,16 @@ export function ResubmitForm({ action, fields, issues, nextVersion, rows }: {
     setValues(Object.fromEntries(next.map((f) => [f.name, f.text])));
     setApplied((a) => ({ ...a, [i.id]: before }));
   };
+  /** Puts the cursor on the quoted words in the ad's text, so the submitter can see what to change. */
+  const show = (i: FeedbackIssue) => {
+    const name = i.field ?? current.find((f) => i.quote && f.text.toLowerCase().includes(i.quote.toLowerCase()))?.name;
+    const box = name ? document.getElementById(`f-${name}`) as HTMLTextAreaElement | null : null;
+    if (!box || !i.quote) return;
+    const at = box.value.toLowerCase().indexOf(i.quote.toLowerCase());
+    box.focus({ preventScroll: true });
+    box.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (at >= 0) box.setSelectionRange(at, at + i.quote.length);
+  };
   const undo = (i: FeedbackIssue) => {
     setValues(applied[i.id]);
     setApplied((a) => { const { [i.id]: _, ...rest } = a; void _; return rest; });
@@ -78,7 +88,8 @@ export function ResubmitForm({ action, fields, issues, nextVersion, rows }: {
                     <Pin n={k + 1} tone={done ? "fixed" : "problem"} />
                     <div>
                       <div className="item-t" style={done ? { color: "var(--muted-foreground)" } : undefined}>{i.title}</div>
-                      {!done && <div className="muted">{i.quote && !i.explanation.includes(i.quote) && <><span className="quote">{i.quote}</span> </>}{i.explanation}</div>}
+                      {!done && <div className="muted">{i.quote && !i.explanation.includes(i.quote) && <><button type="button" className="quote quote-btn" onClick={() => show(i)} title="Show it in your ad">{i.quote}</button> </>}{i.explanation}</div>}
+                      {!done && i.quote && !i.quoteInPrevious && i.explanation.includes(i.quote) && <button type="button" className="find-link" onClick={() => show(i)}>Show it in your ad</button>}
                       {!done && i.suggestion && <div className="fix"><b>Try:</b> {i.suggestion}</div>}
                       {applied[i.id] ? (
                         <div className="applied"><span aria-hidden="true">✓</span> Applied <Button variant="outline" size="sm" type="button" onClick={() => undo(i)}>Undo</Button></div>

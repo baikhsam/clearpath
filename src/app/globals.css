@@ -267,6 +267,16 @@
   .notice .notice-ref { font-size: 12px; margin-top: 8px; }
   .notice > a, .notice > button { margin-top: 8px; }
 
+  /* Submitting: the form with a live preview beside it */
+  .compose { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; margin-top: 24px; align-items: start; }
+  @media (min-width: 901px) { .compose-preview.is-sticky { position: sticky; top: 16px; } }
+  .ad-ph { opacity: 0.4; }
+  .quote-btn { cursor: pointer; color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .quote-btn:hover { background: var(--linked-bg); }
+  .find-link { display: block; margin-top: 4px; font-size: 13px; color: var(--muted-foreground); text-decoration: underline; text-underline-offset: 2px; }
+  .find-link:hover { color: var(--foreground); }
+  @media (max-width: 900px) { .compose { grid-template-columns: minmax(0, 1fr); } }
+
   /* Loading placeholders */
   .sk { display: block; border-radius: 6px; background: var(--muted); animation: sk-pulse 1.4s ease-in-out infinite; }
   .sk-col { display: grid; gap: 8px; }

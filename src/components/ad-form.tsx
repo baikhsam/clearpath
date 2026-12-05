@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { AdPreview } from "@/components/ad-preview";
+import { StickyIfFits } from "@/components/sticky-if-fits";
 import { CHANNEL_FIELDS, CHANNEL_LABEL, PRODUCT_LABEL, type AdField, type Channel, type Product } from "@/lib/domain/types";
 
 interface Source { id: number; title: string; product: Product; channel: Channel; fields: AdField[] }
@@ -18,9 +20,15 @@ export function AdForm({ action, sources, affiliate }: { action: (form: FormData
   const [pending, setPending] = useState(false);
 
   const pick = (id: number | null) => {
+    const prev = sources.find((x) => x.id === sourceId);
     setSourceId(id);
     const s = sources.find((x) => x.id === id);
-    if (!s) return;
+    if (!s) {
+      // Back to writing their own: clear the approved ad's text, unless they've already edited it.
+      const untouched = prev && title === prev.title && prev.fields.every((f) => (values[f.name] ?? "") === f.text);
+      if (untouched) { setTitle(""); setValues({}); }
+      return;
+    }
     setProduct(s.product);
     setChannel(s.channel);
     setTitle(`${s.title}`);
@@ -29,7 +37,8 @@ export function AdForm({ action, sources, affiliate }: { action: (form: FormData
   const source = sources.find((x) => x.id === sourceId);
 
   return (
-    <form action={async (fd) => { setPending(true); try { await action(fd); } finally { setPending(false); } }} className="panel" style={{ marginTop: 24, maxWidth: 760 }}>
+    <div className="compose">
+    <form action={async (fd) => { setPending(true); try { await action(fd); } finally { setPending(false); } }} className="panel">
       <div className="panel-b">
         {affiliate && sources.length > 0 && (
           <div className="field">
@@ -81,5 +90,17 @@ export function AdForm({ action, sources, affiliate }: { action: (form: FormData
         </div>
       </div>
     </form>
+    <StickyIfFits className="compose-preview">
+    <aside className="panel" aria-label="Preview">
+      <div className="panel-h"><span className="compare">Preview · <b>as customers will see it</b></span></div>
+      <div className="panel-b">
+        <AdPreview channel={channel} fields={CHANNEL_FIELDS[channel].map((f) => {
+          const text = values[f.name]?.trim() ?? "";
+          return { name: f.name, label: f.label, empty: false, node: text || <span className="ad-ph">{f.label}</span> };
+        })} />
+      </div>
+    </aside>
+    </StickyIfFits>
+    </div>
   );
 }
