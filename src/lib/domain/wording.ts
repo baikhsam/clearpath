@@ -1,11 +1,17 @@
 import { isProblem, type Severity } from "./types";
 
-/** "Sent back with 2 things to fix and 1 note." Notes are advice, so they aren't counted as things to fix. */
+const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
+/**
+ * "2 things to fix and 1 note", or just "1 note". Notes are advice, so they aren't counted as things to fix.
+ * `noun` names the things to fix: "thing" for submitters, "issue" for reviewers.
+ */
+export function toFixText(fix: number, notes: number, noun: string): string {
+  return [fix ? `${count(fix, noun)} to fix` : "", notes ? count(notes, "note") : ""].filter(Boolean).join(" and ") || "nothing to fix";
+}
+
+/** "Sent back with 2 things to fix and 1 note." */
 export function sentBackText(issues: { severity: Severity }[]): string {
-  const fix = issues.filter(isProblem).length, notes = issues.length - fix;
-  const parts = [
-    fix ? `${fix} ${fix === 1 ? "thing" : "things"} to fix` : "",
-    notes ? `${notes} ${notes === 1 ? "note" : "notes"}` : "",
-  ].filter(Boolean);
-  return `Sent back with ${parts.join(" and ") || "no issues"}.`;
+  const fix = issues.filter(isProblem).length;
+  return `Sent back with ${toFixText(fix, issues.length - fix, "thing")}.`;
 }

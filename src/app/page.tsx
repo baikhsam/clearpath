@@ -7,6 +7,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { getQueue, type QueueItem } from "@/lib/server/repo";
 import { CHANNEL_LABEL, PRODUCT_LABEL } from "@/lib/domain/types";
 import { plural, waited } from "@/lib/format";
+import { toFixText } from "@/lib/domain/wording";
 
 type Tab = "turn" | "waiting" | "approved";
 const TABS: { id: Tab; label: string; status: QueueItem["status"]; when: string }[] = [
@@ -91,7 +92,7 @@ function Attention({ q, tab }: { q: QueueItem; tab: Tab }) {
       : `Approved by ${q.approval?.approvedBy}`;
     return <span className="muted text-sm font-normal">{how}</span>;
   }
-  if (tab === "waiting") return <span className="text-sm font-normal">{plural(q.sentBackIssues, "issue")} to fix</span>;
+  if (tab === "waiting") return <span className="text-sm font-normal">{toFixText(q.sentBackIssues, q.sentBackNotes, "issue")}</span>;
   if (q.checking) return <><span className="spinner" aria-hidden="true" /><span className="muted">Checking…</span></>;
   if (q.checkFailed) return <span className="muted">AI check failed · review manually</span>;
 

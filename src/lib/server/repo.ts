@@ -169,6 +169,7 @@ export interface QueueItem {
   since: string;
   approval: { kind: Approval["kind"]; approvedBy: string } | null;
   sentBackIssues: number;
+  sentBackNotes: number;
 }
 
 export async function getQueue(): Promise<QueueItem[]> {
@@ -190,6 +191,7 @@ export async function getQueue(): Promise<QueueItem[]> {
         : r.version.submittedAt,
       approval: r.approval ? { kind: r.approval.kind, approvedBy: r.approval.approvedBy } : null,
       sentBackIssues: r.issues.filter((i) => i.reviewStatus === "open" && isProblem(i)).length,
+      sentBackNotes: r.issues.filter((i) => i.reviewStatus === "open" && !isProblem(i)).length,
     };
   });
 }

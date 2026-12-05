@@ -6,7 +6,8 @@ import { MyStatus } from "@/components/my-status";
 import { getQueue } from "@/lib/server/repo";
 import { SUBMITTERS } from "@/lib/server/seed-data";
 import { CHANNEL_LABEL, PRODUCT_LABEL } from "@/lib/domain/types";
-import { ago, plural } from "@/lib/format";
+import { ago } from "@/lib/format";
+import { toFixText } from "@/lib/domain/wording";
 
 export default function MyAdsPage({ params }: PageProps<"/my/[who]">) {
   return (
@@ -52,7 +53,7 @@ async function MyAds({ params }: { params: PageProps<"/my/[who]">["params"] }) {
               </div>
               <div className="c4 att" style={{ fontSize: 14 }}>
                 <MyStatus q={q} />
-                {q.status === "sent_back" && <span className="muted font-normal">{plural(q.sentBackIssues, "thing")} to fix</span>}
+                {q.status === "sent_back" && <span className="muted font-normal">{toFixText(q.sentBackIssues, q.sentBackNotes, "thing")}</span>}
               </div>
               <div className="c5 wait">{ago(q.since)}</div>
             </Link>
