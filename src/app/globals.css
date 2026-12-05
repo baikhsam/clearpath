@@ -262,7 +262,7 @@
     .actions { align-items: stretch; width: 100%; }
     .actions .row > * { flex: 1; min-height: 44px; }
     .reason { text-align: left; }
-    .grid2, .formgrid { grid-template-columns: 1fr; }
+    .grid2, .formgrid { grid-template-columns: minmax(0, 1fr); }
     .dot::before { display: none; }
     .ad { padding: 20px; }
     .ad-h { font-size: 24px; }
