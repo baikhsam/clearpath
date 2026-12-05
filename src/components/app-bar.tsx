@@ -20,6 +20,9 @@ export function AppBar({ reviewer, submitters }: { reviewer: string; submitters:
   const [armed, setArmed] = useState(false);
   const label = me ? `${me.kind === "affiliate" ? "Affiliate" : "Marketing"} · ${me.name}` : `Compliance · ${reviewer}`;
 
+  // Signed-out visitors see only the brand: no demo roles before the password.
+  if (path === "/login") return <header className="bar"><span className="brandmark"><i aria-hidden="true" />ClearPath Review</span></header>;
+
   return (
     <header className="bar">
       <Link className="brandmark" href={home}><i aria-hidden="true" />ClearPath Review</Link>

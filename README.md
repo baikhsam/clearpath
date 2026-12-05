@@ -2,7 +2,7 @@
 
 Change-aware marketing compliance review for ClearPath Financial (fictional), built as a take-home project.
 
-**Live app:** https://clearpath-livid-one.vercel.app (no login; it opens as a compliance reviewer)
+**Live app:** https://clearpath-livid-one.vercel.app (password protected; the login is in the submission email. After signing in, it opens as a compliance reviewer)
 
 ![The review screen: a resubmitted banner with changes marked like Word's Track Changes, and a list saying one earlier issue is fixed and two new problems appeared](docs/review.png)
 
@@ -119,7 +119,7 @@ The rule I used: **build the loop that repeats, end to end, and make it trustwor
 |---|---|---|
 | Images, PDFs, audio, video | Each needs its own way to turn the ad into checkable text. The change-aware loop is the same for every format, so I proved it on text first | Text ads in their real format: banner, email, article, search ad |
 | State rules, fair lending | A much larger rule set that needs legal input | A cited subset of federal rules: Reg Z, Reg N, FTC Act cases. Not legal advice |
-| Logins | Not needed to prove the workflow in a demo | A role switcher. Affiliates would get a private link, not an account |
+| Per-person logins | Not needed to prove the workflow in a demo | One shared demo password (set in `DEMO_USER` and `DEMO_PASSWORD`; off when unset), then a role switcher. Affiliates would get a private link, not an account |
 | Sending real email | Email works today; Excel is what's broken | Excel is replaced as the record. Email would only announce "sent back" or "approved", with a link |
 | A 0–100 compliance score | A single number hides the reasons and invites rubber-stamping | Issues are counted by severity and explained |
 | Real product terms | They aren't public | A made-up but consistent terms sheet (`src/lib/domain/terms.ts`) |
@@ -260,6 +260,7 @@ In order of value:
 ```bash
 pnpm install
 # .env needs SUPABASE_SECRET_KEY and ANTHROPIC_API_KEY
+# Optional: DEMO_USER and DEMO_PASSWORD turn on the login page
 pnpm dev
 ```
 

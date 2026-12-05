@@ -254,6 +254,12 @@
   .hist li { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 13px; }
   .hist li:first-child { border-top: 0; }
 
+  .login { max-width: 420px; padding-top: 72px; }
+  .login-card { padding: 32px; }
+  .login-card h1 { font-size: 24px; }
+  .login-card > p { margin: 8px 0 24px; font-size: 14px; }
+  .login-err { margin: 0 0 16px; padding: 10px 12px; border-radius: 8px; background: var(--delete-bg, #FEE2E2); color: var(--delete-ink, #B91C1C); font-size: 14px; }
+
   @media (max-width: 900px) {
     .bar { padding: 0 16px; gap: 12px; }
     .nav, .role .muted { display: none; }
