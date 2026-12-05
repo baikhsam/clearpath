@@ -213,6 +213,8 @@
   .formgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .native { height: 36px; width: 100%; border: 1px solid var(--input); border-radius: 8px; background: var(--card); padding: 0 10px; font-size: 14px; color: var(--foreground); }
   .dismiss { display: flex; gap: 8px; align-items: center; max-width: 420px; }
+  .addissue { margin-bottom: 12px; }
+  .addissue-f { display: grid; gap: 12px; margin-top: 12px; }
   .check { margin-top: 4px; width: 16px; height: 16px; flex: none; }
   .oncefixed { margin-top: 12px; }
   .oncefixed-text { margin: 8px 0 0 26px; padding: 12px 14px; border-radius: 8px; background: var(--muted); display: grid; gap: 8px; font-size: 14px; line-height: 1.5; }

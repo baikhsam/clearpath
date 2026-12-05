@@ -10,7 +10,8 @@ import { BADGE } from "@/components/badges";
 import { AdPreview, type PreviewField } from "@/components/ad-preview";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Pin, Redline, RedlineKey } from "@/components/redline";
-import { approve, dismissIssue, restoreIssue, retryCheck, sendBack } from "@/app/actions";
+import { AddIssueForm } from "@/components/add-issue-form";
+import { addIssue, approve, dismissIssue, restoreIssue, retryCheck, sendBack } from "@/app/actions";
 import { buildMarkers, type Marker } from "@/lib/domain/markers";
 import { previewOnceFixed } from "@/lib/domain/fixes";
 import { diffFields } from "@/lib/domain/diff";
@@ -154,6 +155,8 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
               {built.markers.map((m) => <MarkerItem key={m.n} m={m} r={r} canAct={r.ad.status === "in_review"} />)}
             </div>
 
+            {r.ad.status === "in_review" && !checking && <AddIssueForm action={addIssue.bind(null, r.ad.id)} />}
+
             {dismissed.length > 0 && (
               <details className="checked">
                 <summary>{plural(dismissed.length, "dismissed issue")}</summary>
@@ -254,6 +257,8 @@ const SEVERITY: Record<Issue["severity"], { label: string; cls: string }> = {
   note: { label: "Note", cls: BADGE.neutral },
 };
 
+const SOURCE_LABEL: Record<Issue["source"], string> = { ai: "AI judgment", rule: "Rule check", reviewer: "Raised by reviewer" };
+
 function changeText(m: Marker<Issue>): string {
   const c = m.change!;
   if (c.inserted && c.deleted) return `Changed “${c.deleted}” to “${c.inserted}”`;
@@ -282,7 +287,7 @@ function MarkerItem({ m, r, canAct }: { m: Marker<Issue>; r: Review; canAct: boo
             <div className="item-tags">
               <Badge className={SEVERITY[i.severity].cls}>{SEVERITY[i.severity].label}</Badge>
               {stillOpen.has(i.id) && <Badge className={BADGE.neutral}>Still open</Badge>}
-              <span className="subtle">{i.source === "ai" ? "AI judgment" : "Rule check"} · {i.citation}</span>
+              <span className="subtle">{SOURCE_LABEL[i.source]} · {i.citation}</span>
             </div>
             <div className="item-t">{i.title}</div>
             <div className="muted">{i.quote && !i.explanation.includes(i.quote) && <><span className="quote">{i.quote}</span> </>}{i.explanation}</div>

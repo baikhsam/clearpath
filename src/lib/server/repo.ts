@@ -3,6 +3,7 @@ import { carryIssues, summarize, type Carried, type Summary } from "@/lib/domain
 import { diffFields, listChanges, similarity, type Change, type FieldDiff } from "@/lib/domain/diff";
 import { contentHash } from "@/lib/domain/hash";
 import { previewOnceFixed } from "@/lib/domain/fixes";
+import { findQuote } from "@/lib/domain/quotes";
 import type { AdField, Channel, Finding, IssueSource, Product, Severity } from "@/lib/domain/types";
 import { liveAi, runChecks, type AiChecker } from "./checks";
 import { db } from "./db";
@@ -301,6 +302,7 @@ export async function submitVersion(adId: number, input: { fields: AdField[]; by
   }).select("*").single(), "create version"));
   await setStatus(adId, "in_review");
   await addEvent({ adId, versionId: version.id, actorName: input.by, actorRole: "submitter", type: "resubmitted", payload: { note: input.note ?? null } });
+  await carryReviewerIssues(prev, version);
   await afterInsert(ad, version, deps);
   return version.number;
 }
@@ -343,6 +345,49 @@ async function tryApprovedOnceFixed(ad: Ad, version: Version): Promise<boolean> 
 }
 
 /** Dismissals carry over to later versions, so each one needs a reason an auditor can read. */
+export interface ReviewerIssueInput {
+  reviewer: string; title: string; quote: string; explanation: string; severity: Severity;
+  /** Exact text to put in place of the quote ("" removes it). Omit when there's no single right rewrite. */
+  replacement?: string;
+}
+
+/** An issue the reviewer raises, tied to exact text in the ad like the automated ones. */
+export async function addReviewerIssue(adId: number, input: ReviewerIssueInput): Promise<void> {
+  const ad = await loadAd(adId);
+  if (ad.status !== "in_review") throw new Error("Only an ad in review can get new issues.");
+  const title = input.title.trim();
+  const explanation = input.explanation.trim();
+  if (!title || !explanation) throw new Error("Give the issue a title and say what's wrong.");
+  const version = await latestVersion(adId);
+  const located = findQuote(version.fields, input.quote);
+  if (!located) throw new Error("That text isn't in the ad. Copy it exactly from the ad.");
+  const replacement = input.replacement === undefined ? null : input.replacement.trim();
+  const row = must(await db().from("issues").insert({
+    version_id: version.id, check_id: null, rule_id: "reviewer", source: "reviewer", severity: input.severity, title, explanation,
+    field: located.field, quote: located.text, citation: input.reviewer, replacement,
+    suggestion: replacement === null ? null : replacement ? `Replace it with “${replacement}”.` : "Remove it.",
+    created_at: ts(),
+  }).select("id").single(), "add issue") as { id: number };
+  await addEvent({ adId, versionId: version.id, actorName: input.reviewer, actorRole: "reviewer", type: "issue_added", payload: { issueId: row.id, title } });
+}
+
+/**
+ * Checks re-raise their own findings on every version, but a reviewer's issue has to be carried by hand:
+ * it stays open on the new version while its text is still there, and counts as fixed once it's gone.
+ */
+async function carryReviewerIssues(prev: Version, next: Version) {
+  const open = (await loadCurrentIssues(prev.id, { status: "open" })).filter((i) => i.source === "reviewer");
+  const rows = open.flatMap((i) => {
+    const located = i.quote ? findQuote(next.fields, i.quote) : null;
+    if (!located) return [];
+    return [{
+      version_id: next.id, check_id: null, rule_id: i.ruleId, source: "reviewer", severity: i.severity, title: i.title, explanation: i.explanation,
+      field: located.field, quote: located.text, citation: i.citation ?? null, replacement: i.replacement ?? null, suggestion: i.suggestion ?? null, created_at: ts(),
+    }];
+  });
+  if (rows.length) must(await db().from("issues").insert(rows), "carry reviewer issues");
+}
+
 export async function dismissIssue(issueId: number, input: { reviewer: string; reason: string }): Promise<void> {
   const reason = input.reason?.trim();
   if (!reason) throw new Error("Say why you're dismissing this issue.");

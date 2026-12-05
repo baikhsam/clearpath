@@ -7,6 +7,7 @@ export const EVENT_TEXT: Record<string, (p: Record<string, unknown>) => string> 
   check_finished: (p) => `checked it: ${plural(Number(p.issues ?? 0), "issue")} found`,
   check_failed: (p) => `couldn't finish the AI check${p.error ? `: ${p.error}` : ""}`,
   sent_back: (p) => `sent it back${p.approveOnceFixed ? ", approved once fixed" : ""}${p.note ? `: “${p.note}”` : ""}`,
+  issue_added: (p) => `raised an issue: “${p.title}”`,
   issue_dismissed: (p) => `dismissed “${p.title}”${p.reason ? `: ${p.reason}` : ""}`,
   issue_restored: (p) => `restored “${p.title}”`,
   approved: (p) => `approved it${p.reason ? `: ${p.reason}` : ""}`,

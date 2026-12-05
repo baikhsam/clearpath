@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import * as repo from "@/lib/server/repo";
 import { REVIEWER, SUBMITTERS } from "@/lib/server/seed-data";
+import type { AddIssueState } from "@/components/add-issue-form";
 import { CHANNEL_FIELDS, type AdField, type Channel, type Product } from "@/lib/domain/types";
 
 const MAX_FIELD = 4000;
@@ -31,6 +32,28 @@ export async function sendBack(adId: number, form: FormData) {
 export async function approve(adId: number, form: FormData) {
   await repo.approve(adId, { reviewer: REVIEWER, reason: String(form.get("reason") ?? "") || undefined });
   refresh();
+}
+
+const SEVERITIES = ["must_fix", "should_fix", "note"] as const;
+
+export async function addIssue(adId: number, prev: AddIssueState, form: FormData): Promise<AddIssueState> {
+  const n = (prev.n ?? 0) + 1;
+  const severity = SEVERITIES.find((x) => x === form.get("severity")) ?? "should_fix";
+  const replacement = String(form.get("replacement") ?? "").trim();
+  try {
+    await repo.addReviewerIssue(adId, {
+      reviewer: REVIEWER, severity,
+      title: String(form.get("title") ?? "").slice(0, 80),
+      quote: String(form.get("quote") ?? ""),
+      explanation: String(form.get("explanation") ?? "").slice(0, 600),
+      replacement: replacement ? replacement.slice(0, 600) : undefined,
+    });
+  } catch (e) {
+    const values = Object.fromEntries(["quote", "title", "explanation", "severity", "replacement"].map((k) => [k, String(form.get(k) ?? "")]));
+    return { n, values, error: e instanceof Error ? e.message : "Couldn't add the issue." };
+  }
+  refresh();
+  return { n };
 }
 
 export async function dismissIssue(issueId: number, form: FormData) {
