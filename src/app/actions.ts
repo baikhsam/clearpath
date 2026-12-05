@@ -23,6 +23,7 @@ export async function sendBack(adId: number, form: FormData) {
     reviewer: REVIEWER,
     note: String(form.get("note") ?? ""),
     approveOnceFixed: form.get("approveOnceFixed") === "on",
+    shownHash: String(form.get("shownHash") ?? "") || undefined,
   });
   redirect("/?sent=" + adId);
 }

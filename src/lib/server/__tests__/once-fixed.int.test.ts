@@ -37,4 +37,21 @@ describe("approve once fixed", () => {
       submitterKind: "marketing", fields: [{ name: "headline", label: "Headline", text: "Just $203/month!" }] }, { ai: noAi });
     await expect(repo.sendBack(id, { reviewer: "Alex Kim", approveOnceFixed: true })).rejects.toThrow(/exact fix/);
   });
+
+  it("refuses when the fixed text would still break a rule", async () => {
+    // The AI's fix removes the APR and term, so the payment needs disclosures again.
+    const cutsTerms: AiChecker = async (ad) => ({ status: "done", dropped: 0, model: "fake", findings: [{ ruleId: "misleading_other", source: "ai", severity: "must_fix",
+      title: "Possibly misleading claim", explanation: "x", field: "headline", quote: "for 60 months at 7.99% APR. Lowest rates anywhere", replacement: "",
+      citation: "FTC Act §5" }].filter(() => ad.fields[0].text.includes("Lowest")) as never });
+    const id = await repo.createAd({ title: "t", product: "personal_loan", channel: "display_banner", submitterName: "Dana Lee", submitterOrg: "ClearPath Marketing",
+      submitterKind: "marketing", fields: [{ name: "headline", label: "Headline", text: "Borrow $10,000 for $203/month for 60 months at 7.99% APR. Lowest rates anywhere!" }] }, { ai: cutsTerms });
+    await expect(repo.sendBack(id, { reviewer: "Alex Kim", approveOnceFixed: true })).rejects.toThrow(/would still fail/);
+    expect((await repo.getReview(id)).ad.status).toBe("in_review");
+  });
+
+  it("refuses when the text the reviewer was shown is not the text it would approve", async () => {
+    const id = await make();
+    await expect(repo.sendBack(id, { reviewer: "Alex Kim", approveOnceFixed: true, shownHash: "stale" })).rejects.toThrow(/changed since/);
+    expect((await repo.getReview(id)).ad.status).toBe("in_review");
+  });
 });

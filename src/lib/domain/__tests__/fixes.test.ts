@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyFixes } from "../fixes";
+import { applyFixes, previewOnceFixed } from "../fixes";
 import { checkRemovedDisclosures, runRuleChecks } from "../rule-checks";
 import type { AdField, Finding } from "../types";
 
@@ -45,4 +45,27 @@ describe("applyFixes", () => {
 it("doesn't leave a space before punctuation after removing text", () => {
   const out = applyFixes([f("b", "No annual fee and instant approval for everyone! Earn 3%.")], [issue({ field: "b", quote: "and instant approval for everyone", replacement: "" })]);
   expect(out[0].text).toBe("No annual fee! Earn 3%.");
+});
+
+describe("previewOnceFixed", () => {
+  const pl = (text: string) => ({ product: "personal_loan" as const, fields: [f("h", text)] });
+
+  it("returns the exact text the reviewer would approve, with no rule problems", () => {
+    const p = previewOnceFixed(pl("Rates as low as 6.99% APR."), [issue({ field: "h", quote: "6.99% APR", replacement: "7.99% APR" })]);
+    expect(p?.fields[0].text).toBe("Rates as low as 7.99% APR.");
+    expect(p?.problems).toEqual([]);
+  });
+  it("reports a rule the fixed text would still break", () => {
+    const p = previewOnceFixed(pl("Borrow $10,000 for $203/month for 60 months at 7.99% APR. Best rates!"),
+      [issue({ field: "h", quote: "for 60 months at 7.99% APR", replacement: "" })]);
+    expect(p?.problems.map((x) => x.ruleId)).toContain("regz_closed_end_triggers");
+  });
+  it("reports a disclosure the fixes would remove", () => {
+    const p = previewOnceFixed(pl("Fast cash. Subject to credit approval."), [issue({ field: "h", quote: "Subject to credit approval.", replacement: "" })]);
+    expect(p?.problems.map((x) => x.ruleId)).toEqual(["disclosure_removed"]);
+  });
+  it("isn't available unless every open issue has an exact fix", () => {
+    expect(previewOnceFixed(pl("$203/month"), [issue({ field: "h", quote: "$203/month" })])).toBeNull();
+    expect(previewOnceFixed(pl("Hi"), [])).toBeNull();
+  });
 });

@@ -2,7 +2,7 @@ import "server-only";
 import { carryIssues, summarize, type Carried, type Summary } from "@/lib/domain/carry";
 import { diffFields, listChanges, similarity, type Change, type FieldDiff } from "@/lib/domain/diff";
 import { contentHash } from "@/lib/domain/hash";
-import { applyFixes, hasExactFix } from "@/lib/domain/fixes";
+import { previewOnceFixed } from "@/lib/domain/fixes";
 import type { AdField, Channel, Finding, IssueSource, Product, Severity } from "@/lib/domain/types";
 import { liveAi, runChecks, type AiChecker } from "./checks";
 import { db } from "./db";
@@ -305,7 +305,11 @@ export async function submitVersion(adId: number, input: { fields: AdField[]; by
   return version.number;
 }
 
-export async function sendBack(adId: number, input: { reviewer: string; note?: string; approveOnceFixed?: boolean }): Promise<void> {
+export async function sendBack(adId: number, input: {
+  reviewer: string; note?: string; approveOnceFixed?: boolean;
+  /** Fingerprint of the fixed text the reviewer was shown. If it no longer matches, nothing is approved. */
+  shownHash?: string;
+}): Promise<void> {
   const ad = await loadAd(adId);
   if (ad.status !== "in_review") throw new Error("Only an ad in review can be sent back.");
   const version = await latestVersion(adId);
@@ -313,8 +317,13 @@ export async function sendBack(adId: number, input: { reviewer: string; note?: s
   // Approve once fixed: the reviewer approves, in advance, exactly the text the suggested fixes produce.
   let expectedHash: string | null = null;
   if (input.approveOnceFixed) {
-    if (!open.length || !open.every(hasExactFix)) throw new Error("Approve once fixed needs an exact fix for every open issue.");
-    expectedHash = contentHash({ product: ad.product, channel: ad.channel, fields: applyFixes(version.fields, open) });
+    const preview = previewOnceFixed({ product: ad.product, fields: version.fields }, open);
+    if (!preview) throw new Error("Approve once fixed needs an exact fix for every open issue.");
+    if (preview.problems.length) throw new Error(`Approve once fixed isn't available: the fixed text would still fail “${preview.problems[0].title}”.`);
+    expectedHash = contentHash({ product: ad.product, channel: ad.channel, fields: preview.fields });
+    if (input.shownHash !== undefined && input.shownHash !== expectedHash) {
+      throw new Error("The issues changed since this page loaded, so the fixed text is different. Reload and check it again.");
+    }
   }
   await setStatus(adId, "sent_back");
   await addEvent({ adId, versionId: version.id, actorName: input.reviewer, actorRole: "reviewer", type: "sent_back",

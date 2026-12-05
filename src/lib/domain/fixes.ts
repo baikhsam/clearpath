@@ -1,4 +1,5 @@
-import type { AdField, Finding } from "./types";
+import { checkRemovedDisclosures, runRuleChecks } from "./rule-checks";
+import type { AdField, Finding, Product } from "./types";
 
 /**
  * Applies the exact replacements from a set of issues. Pure and deterministic, so the
@@ -22,3 +23,20 @@ export function applyFixes(fields: AdField[], issues: Finding[]): AdField[] {
 }
 
 export const hasExactFix = (i: Finding) => i.replacement !== undefined && Boolean(i.quote && i.field);
+
+export interface OnceFixedPreview {
+  /** Exactly the text the reviewer approves in advance. */
+  fields: AdField[];
+  /** Rule-check problems the fixed text would still have. Any problem means it can't be approved in advance. */
+  problems: Finding[];
+}
+
+/**
+ * What "approve once fixed" would approve: every open issue's exact fix applied, then the
+ * code rules run on the result. Null when some open issue has no exact fix.
+ */
+export function previewOnceFixed(ad: { product: Product; fields: AdField[] }, open: Finding[]): OnceFixedPreview | null {
+  if (!open.length || !open.every(hasExactFix)) return null;
+  const fields = applyFixes(ad.fields, open);
+  return { fields, problems: [...runRuleChecks({ product: ad.product, fields }), ...checkRemovedDisclosures(ad.fields, fields)] };
+}
