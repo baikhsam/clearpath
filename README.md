@@ -19,7 +19,7 @@ The demo opens as Alex Kim, a compliance reviewer. To switch users or restore th
 
 1. **Queue.** It replaces the spreadsheet. Each row says what needs attention, not just a status.
 2. **Open "Spring personal loan banner".** This is the core idea. The fix from round 1 is confirmed, and two new problems from the same edit are flagged, including a deleted disclosure.
-3. **Open "Debt consolidation banner (RateHub)".** An affiliate's copy is 94% the same as the approved ad, so the reviewer sees one change: an APR ClearPath doesn't offer.
+3. **Open "Debt consolidation banner (RateHub)".** An affiliate's copy is 97% the same as the approved ad, so the reviewer sees one change: an APR ClearPath doesn't offer.
 
 ![The review queue: each row says what needs attention, such as "1 fixed, 2 new problems" or "1 change from the approved ad"](docs/queue.png)
 
