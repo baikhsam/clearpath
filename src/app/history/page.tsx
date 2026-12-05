@@ -4,13 +4,14 @@ import { Suspense } from "react";
 import { getActivity } from "@/lib/server/repo";
 import { dateTime, plural } from "@/lib/format";
 import { eventText } from "@/lib/events";
+import { ActivitySkeleton } from "@/components/skeletons";
 
 export default function HistoryPage() {
   return (
     <main className="page">
       <h1>Activity</h1>
       <div className="meta">Every submission, check and decision, kept permanently. History can be added to, never edited.</div>
-      <Suspense fallback={<p className="empty">Loading…</p>}>
+      <Suspense fallback={<ActivitySkeleton />}>
         <ActivityList />
       </Suspense>
     </main>

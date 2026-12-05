@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { BADGE } from "@/components/badges";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Flash } from "@/components/flash";
+import { QueueSkeleton } from "@/components/skeletons";
 import { getQueue, type QueueItem } from "@/lib/server/repo";
 import { CHANNEL_LABEL, PRODUCT_LABEL } from "@/lib/domain/types";
 import { plural, waited } from "@/lib/format";
@@ -27,7 +28,7 @@ export default function QueuePage({ searchParams }: PageProps<"/">) {
         </div>
         <a className="inline-flex h-9 items-center rounded-lg border border-[var(--input)] bg-card px-4 text-sm font-medium" href="/export.csv">Export to spreadsheet</a>
       </div>
-      <Suspense fallback={<p className="empty">Loading the queue…</p>}>
+      <Suspense fallback={<QueueSkeleton />}>
         <Queue searchParams={searchParams} />
       </Suspense>
     </main>

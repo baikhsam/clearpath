@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AdForm } from "@/components/ad-form";
+import { FormSkeleton } from "@/components/skeletons";
 import { submitAd } from "@/app/actions";
 import { getApprovedSources } from "@/lib/server/repo";
 import { SUBMITTERS } from "@/lib/server/seed-data";
@@ -10,7 +11,7 @@ import { SUBMITTERS } from "@/lib/server/seed-data";
 export default function NewAdPage({ params }: PageProps<"/my/[who]/new">) {
   return (
     <main className="page">
-      <Suspense fallback={<p className="empty">Loading…</p>}>
+      <Suspense fallback={<FormSkeleton />}>
         <NewAd params={params} />
       </Suspense>
     </main>
