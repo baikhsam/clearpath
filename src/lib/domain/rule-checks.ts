@@ -27,21 +27,35 @@ function locate(fields: AdField[], re: RegExp): { field: string; text: string; i
 
 interface PercentHit { field: string; value: number; quote: string; isApr: boolean }
 
+const APR_AFTER = /^\s*(APR|annual percentage rate)\b/i;
+/** "7.99% to 35.99% APR": the first number of a range labeled at its end. */
+const RANGE_THEN_APR = /^\s*(?:–|-|to)\s*\d{1,2}(?:\.\d{1,2})?\s?%\s*(?:APR|annual percentage rate)\b/i;
+const APR_BEFORE = /(?:APRs?|annual percentage rate)\s*:?\s*(?:of|from|as low as|starting at|between)?\s*$/i;
+const RANGE_CONTINUES = /(?:–|-|\bto|\band)\s*$/i;
+/** Words that make a bare percentage read as an interest rate. */
+const RATE_WORDS = /\b(?:rates?|interest|financing|fixed|variable)\b[^.%$]{0,25}$/i;
+
+/**
+ * Percentages that state a rate. A percentage counts as an APR only when "APR" labels it
+ * directly; it counts as an unlabeled rate only when rate words introduce it. Anything
+ * else (fees, cash back, down payments) is not a rate.
+ */
 function percents(fields: AdField[]): PercentHit[] {
   const hits: PercentHit[] = [];
   for (const f of fields) {
+    let previous: PercentHit | null = null;
     for (const m of f.text.matchAll(PERCENT)) {
       const after = f.text.slice(m.index! + m[0].length);
-      if (NOT_A_RATE_AFTER.test(after)) continue;
-      const before = f.text.slice(Math.max(0, m.index! - 30), m.index!);
-      const near = before + m[0] + after.slice(0, 30);
-      const aprAfter = /^\s*(APR|annual percentage rate)/i.exec(after);
-      hits.push({
-        field: f.name,
-        value: parseFloat(m[1]),
-        quote: aprAfter ? `${m[0]} ${aprAfter[1]}`.replace(/\s+/g, " ") : m[0],
-        isApr: APR_WORDS.test(near),
-      });
+      const before = f.text.slice(0, m.index!);
+      const continuesRange = previous !== null && RANGE_CONTINUES.test(before);
+      let isApr = APR_AFTER.test(after) || RANGE_THEN_APR.test(after) || APR_BEFORE.test(before);
+      let isRate = isApr || RATE_WORDS.test(before);
+      if (continuesRange) { isApr ||= previous!.isApr; isRate ||= previous !== null; }
+      if (NOT_A_RATE_AFTER.test(after) || !isRate) { previous = null; continue; }
+      const aprAfter = APR_AFTER.exec(after);
+      const hit: PercentHit = { field: f.name, value: parseFloat(m[1]), quote: aprAfter ? `${m[0]} ${aprAfter[1]}` : m[0], isApr };
+      hits.push(hit);
+      previous = hit;
     }
   }
   return hits;

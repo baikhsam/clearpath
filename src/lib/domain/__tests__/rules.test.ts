@@ -78,3 +78,21 @@ describe("removed disclosures", () => {
     expect(checkRemovedDisclosures(v, v)).toEqual([]);
   });
 });
+
+describe("percentages that aren't interest rates", () => {
+  const ids = (text: string, product: "personal_loan" | "credit_card" = "personal_loan") =>
+    runRuleChecks({ product, fields: [{ name: "body", label: "Body", text }] }).map((f) => f.ruleId);
+
+  it("ignores fee percentages", () => {
+    expect(ids("APR 7.99%–35.99%, terms 24–72 months. Origination fee of 0%–8% may apply.")).toEqual([]);
+  });
+  it("accepts a rate range labeled APR at the end", () => {
+    expect(ids("Rates from 7.99% to 35.99% APR. Subject to credit approval.")).toEqual([]);
+  });
+  it("ignores cash back percentages", () => {
+    expect(ids("Earn 3% cash back on up to $1,500 in purchases each quarter, then 1%. No annual fee. Purchase APR: 21.24%–29.99% variable.", "credit_card")).toEqual([]);
+  });
+  it("still flags a rate that isn't labeled as an APR", () => {
+    expect(ids("Low rates starting at 9.5% for qualified borrowers.")).toContain("regz_rate_as_apr");
+  });
+});
