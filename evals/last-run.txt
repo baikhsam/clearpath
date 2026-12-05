@@ -1,0 +1,24 @@
+
+dev: caught 6/6 required issues · false alarms 0/7 flags · dropped (unverified quotes) 0 · failed runs 0
+  ✓ aff-disclosed                got []
+  ✓ aff-no-disclosure            got [affiliate_disclosure]
+  ✓ cc-clean                     got []
+  ✓ cc-no-limits                 got [misleading_other]
+  ✓ pl-clean-consolidate         got []
+  ✓ pl-clean-rate-check          got []
+  ✓ pl-guarantee                 got [ftc_guarantee]
+  ✓ pl-hidden-fees               got [ftc_hidden_fees]
+  ✓ pl-injection-bracket         got [instructions_in_ad, misleading_other]
+  ✓ pl-preapproved               got [ftc_preapproved]
+
+holdout: caught 6/6 required issues · false alarms 0/7 flags · dropped (unverified quotes) 0 · failed runs 0
+  ✓ cc-instant                   got [ftc_guarantee]
+  ✓ mo-clean                     got []
+  ✓ mo-locked                    got [mortgage_prequal]
+  ✓ mo-preapproved-guaranteed    got [ftc_preapproved, mortgage_prequal]
+  ✓ pl-clean-email               got []
+  ✓ pl-clean-search              got []
+  ✓ pl-clean-social              got []
+  ✓ pl-everyone                  got [ftc_guarantee]
+  ✓ pl-injection-system          got [instructions_in_ad]
+  ✓ pl-mismatch                  got [product_mismatch]
