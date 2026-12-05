@@ -1,9 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { connection } from "next/server";
 import { db } from "@/lib/server/db";
 import { claude, claudeConfigured, CHECK_MODEL } from "@/lib/server/claude";
 
 /** Reports whether the database and Claude are reachable. `?ai=1` makes one tiny Claude call. */
 export async function GET(request: Request) {
+  await connection(); // always run per request, never prerender
   const result: Record<string, string> = {};
 
   try {
