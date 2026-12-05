@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AdPreview } from "@/components/ad-preview";
+import { MyAdSkeleton } from "@/components/skeletons";
 import { MyStatus } from "@/components/my-status";
 import { ResubmitForm, type FeedbackIssue } from "@/components/resubmit-form";
 import { resubmit } from "@/app/actions";
@@ -16,7 +17,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 export default function MyAdPage({ params }: PageProps<"/my/[who]/ads/[id]">) {
   return (
     <main className="page">
-      <Suspense fallback={<p className="empty">Loading…</p>}>
+      <Suspense fallback={<MyAdSkeleton />}>
         <MyAd params={params} />
       </Suspense>
     </main>

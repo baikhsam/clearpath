@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { MyStatus } from "@/components/my-status";
+import { MyAdsSkeleton } from "@/components/skeletons";
 import { getQueue } from "@/lib/server/repo";
 import { SUBMITTERS } from "@/lib/server/seed-data";
 import { CHANNEL_LABEL, PRODUCT_LABEL } from "@/lib/domain/types";
@@ -12,7 +13,7 @@ import { toFixText } from "@/lib/domain/wording";
 export default function MyAdsPage({ params }: PageProps<"/my/[who]">) {
   return (
     <main className="page">
-      <Suspense fallback={<p className="empty">Loading…</p>}>
+      <Suspense fallback={<MyAdsSkeleton />}>
         <MyAds params={params} />
       </Suspense>
     </main>

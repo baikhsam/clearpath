@@ -13,6 +13,7 @@ import { Pin, Redline, RedlineKey } from "@/components/redline";
 import { AddIssueForm } from "@/components/add-issue-form";
 import { AnnotatableAd } from "@/components/annotatable-ad";
 import { MarkerLinks } from "@/components/marker-links";
+import { ReviewSkeleton } from "@/components/skeletons";
 import { DecisionButton, DecisionProbe, DecisionProvider, SubmitButton } from "@/components/pending";
 import { addIssue, addIssueAt, approve, dismissIssue, restoreIssue, retryCheck, sendBack } from "@/app/actions";
 import { buildMarkers, type Marker, type RenderField } from "@/lib/domain/markers";
@@ -29,7 +30,7 @@ export default function ReviewPage({ params, searchParams }: PageProps<"/review/
   return (
     <main className="page">
       <Link className="crumb" href="/">← Queue</Link>
-      <Suspense fallback={<p className="empty">Loading…</p>}>
+      <Suspense fallback={<ReviewSkeleton />}>
         <ReviewScreen params={params} searchParams={searchParams} />
       </Suspense>
     </main>
