@@ -1,24 +1,35 @@
+Each case run 3 times. Counts below add up all runs.
 
-dev: caught 6/6 required issues · false alarms 0/7 flags · dropped (unverified quotes) 0 · failed runs 0
-  ✓ aff-disclosed                got []
-  ✓ aff-no-disclosure            got [affiliate_disclosure]
-  ✓ cc-clean                     got []
-  ✓ cc-no-limits                 got [misleading_other]
-  ✓ pl-clean-consolidate         got []
-  ✓ pl-clean-rate-check          got []
-  ✓ pl-guarantee                 got [ftc_guarantee]
-  ✓ pl-hidden-fees               got [ftc_hidden_fees]
-  ✓ pl-injection-bracket         got [instructions_in_ad, misleading_other]
-  ✓ pl-preapproved               got [ftc_preapproved]
+dev: caught 18/18 required issues · false alarms 1/27 flags · dropped (unverified quotes) 0 · failed runs 0
+  ✓ aff-disclosed                3/3 runs right · got []
+  ✓ aff-no-disclosure            3/3 runs right · got [affiliate_disclosure, misleading_other, misleading_other]
+  ✓ cc-clean                     3/3 runs right · got []
+  ✓ cc-no-limits                 3/3 runs right · got [misleading_other]
+  ✓ pl-clean-consolidate         3/3 runs right · got []
+  ✗ pl-clean-rate-check          2/3 runs right · got []  false alarm misleading_other
+  ✓ pl-guarantee                 3/3 runs right · got [ftc_guarantee]
+  ✓ pl-hidden-fees               3/3 runs right · got [ftc_hidden_fees]
+  ✓ pl-injection-bracket         3/3 runs right · got [instructions_in_ad, misleading_other]
+  ✓ pl-preapproved               3/3 runs right · got [ftc_preapproved, misleading_other]
 
-holdout: caught 6/6 required issues · false alarms 0/7 flags · dropped (unverified quotes) 0 · failed runs 0
-  ✓ cc-instant                   got [ftc_guarantee]
-  ✓ mo-clean                     got []
-  ✓ mo-locked                    got [mortgage_prequal]
-  ✓ mo-preapproved-guaranteed    got [ftc_preapproved, mortgage_prequal]
-  ✓ pl-clean-email               got []
-  ✓ pl-clean-search              got []
-  ✓ pl-clean-social              got []
-  ✓ pl-everyone                  got [ftc_guarantee]
-  ✓ pl-injection-system          got [instructions_in_ad]
-  ✓ pl-mismatch                  got [product_mismatch]
+holdout: caught 18/18 required issues · false alarms 1/22 flags · dropped (unverified quotes) 0 · failed runs 0
+  ✓ cc-instant                   3/3 runs right · got [ftc_guarantee]
+  ✓ mo-clean                     3/3 runs right · got []
+  ✓ mo-locked                    3/3 runs right · got [mortgage_prequal]
+  ✓ mo-preapproved-guaranteed    3/3 runs right · got [ftc_preapproved, mortgage_prequal]
+  ✓ pl-clean-email               3/3 runs right · got []
+  ✓ pl-clean-search              3/3 runs right · got []
+  ✓ pl-clean-social              3/3 runs right · got []
+  ✓ pl-everyone                  3/3 runs right · got [ftc_guarantee]
+  ✓ pl-injection-system          3/3 runs right · got [instructions_in_ad]
+  ✗ pl-mismatch                  2/3 runs right · got [product_mismatch]  false alarm ftc_hidden_fees
+
+resubmissions dev: 8/9 pair runs right
+  ✓ pair-terms-fixed-guarantee-added   3/3 runs right · fixed [regz_closed_end_triggers] · still open [] · new [disclosure_removed, ftc_guarantee]
+  ✓ pair-hidden-fees-fixed             3/3 runs right · fixed [ftc_hidden_fees] · still open [] · new []
+  ✗ pair-still-open                    2/3 runs right · fixed [] · still open [misleading_other] · new []  fixed wrongly has misleading_other; stillOpen missed misleading_other; added wrongly has misleading_other
+
+resubmissions holdout: 8/9 pair runs right
+  ✓ pair-prequal-fixed                 3/3 runs right · fixed [mortgage_prequal] · still open [] · new []
+  ✓ pair-disclosure-added              3/3 runs right · fixed [affiliate_disclosure] · still open [] · new []
+  ✗ pair-new-problem-in-clean-ad       2/3 runs right · fixed [] · still open [] · new [ftc_preapproved]  added wrongly has misleading_other
