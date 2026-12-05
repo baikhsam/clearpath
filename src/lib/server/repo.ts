@@ -342,9 +342,12 @@ async function tryApprovedOnceFixed(ad: Ad, version: Version): Promise<boolean> 
   return true;
 }
 
-export async function dismissIssue(issueId: number, input: { reviewer: string; reason?: string }): Promise<void> {
-  const issue = must(await db().from("issues").update({ review_status: "dismissed", reviewer_note: input.reason?.trim() || null }).eq("id", issueId).select("version_id, title, versions(ad_id)").single(), "dismiss issue") as unknown as { version_id: number; title: string; versions: { ad_id: number } };
-  await addEvent({ adId: issue.versions.ad_id, versionId: issue.version_id, actorName: input.reviewer, actorRole: "reviewer", type: "issue_dismissed", payload: { issueId, title: issue.title, reason: input.reason ?? null } });
+/** Dismissals carry over to later versions, so each one needs a reason an auditor can read. */
+export async function dismissIssue(issueId: number, input: { reviewer: string; reason: string }): Promise<void> {
+  const reason = input.reason?.trim();
+  if (!reason) throw new Error("Say why you're dismissing this issue.");
+  const issue = must(await db().from("issues").update({ review_status: "dismissed", reviewer_note: reason }).eq("id", issueId).select("version_id, title, versions(ad_id)").single(), "dismiss issue") as unknown as { version_id: number; title: string; versions: { ad_id: number } };
+  await addEvent({ adId: issue.versions.ad_id, versionId: issue.version_id, actorName: input.reviewer, actorRole: "reviewer", type: "issue_dismissed", payload: { issueId, title: issue.title, reason } });
 }
 
 export async function restoreIssue(issueId: number, input: { reviewer: string }): Promise<void> {

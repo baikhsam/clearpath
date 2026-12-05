@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { BADGE } from "@/components/badges";
 import { AdPreview, type PreviewField } from "@/components/ad-preview";
@@ -207,7 +208,7 @@ function OnceFixed({ r, preview, firstName }: { r: Review; preview: NonNullable<
   return (
     <div className="oncefixed">
       <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 14 }}>
-        <input type="checkbox" name="approveOnceFixed" style={{ marginTop: 4, width: 16, height: 16 }} />
+        <input type="checkbox" name="approveOnceFixed" className="check" />
         <span><b>Approve once these fixes are applied</b><br /><span className="muted" style={{ fontSize: 13 }}>If {firstName} resubmits exactly the text below, it&apos;s approved without coming back to you. Rule checks pass on it.</span></span>
       </label>
       <input type="hidden" name="shownHash" value={hash} />
@@ -287,7 +288,9 @@ function MarkerItem({ m, r, canAct }: { m: Marker<Issue>; r: Review; canAct: boo
             <div className="muted">{i.quote && !i.explanation.includes(i.quote) && <><span className="quote">{i.quote}</span> </>}{i.explanation}</div>
             {i.suggestion && <div className="fix"><b>Suggested fix:</b> {i.suggestion}</div>}
             {canAct && (
-              <form className="item-a" action={dismissIssue.bind(null, i.id)}>
+              <form className="item-a dismiss" action={dismissIssue.bind(null, i.id)}>
+                <label className="sr-only" htmlFor={`why-${i.id}`}>Why dismiss “{i.title}”?</label>
+                <Input id={`why-${i.id}`} name="reason" required minLength={3} maxLength={300} placeholder="Why dismiss it? (required)" className="h-8 border-[var(--input)] bg-card text-sm" />
                 <Button variant="outline" size="sm" type="submit" className="border-[var(--input)]">Dismiss</Button>
               </form>
             )}

@@ -34,7 +34,7 @@ export async function approve(adId: number, form: FormData) {
 }
 
 export async function dismissIssue(issueId: number, form: FormData) {
-  await repo.dismissIssue(issueId, { reviewer: REVIEWER, reason: String(form.get("reason") ?? "") || undefined });
+  await repo.dismissIssue(issueId, { reviewer: REVIEWER, reason: String(form.get("reason") ?? "") });
   refresh();
 }
 

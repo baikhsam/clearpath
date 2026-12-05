@@ -23,4 +23,13 @@ describe("dismissals carry over", () => {
     expect(v2.summary.tone).toBe("good");
     await expect(repo.approve(id, { reviewer: "Alex Kim" })).resolves.toBeUndefined();
   });
+
+  it("requires a reason, so every dismissal can be explained later", async () => {
+    await repo.resetDemo({ seed: false });
+    const id = await repo.createAd({ title: "t", product: "personal_loan", channel: "social_post", submitterName: "Dana Lee", submitterOrg: "ClearPath Marketing", submitterKind: "marketing",
+      fields: [{ name: "body", label: "Post", text: "Best loans." }] }, { ai: flagsBest });
+    const issue = (await repo.getReview(id)).issues[0];
+    await expect(repo.dismissIssue(issue.id, { reviewer: "Alex Kim", reason: "  " })).rejects.toThrow(/say why/i);
+    expect((await repo.getReview(id)).issues[0].reviewStatus).toBe("open");
+  });
 });
