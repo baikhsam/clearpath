@@ -1,0 +1,290 @@
+import "server-only";
+import { carryIssues, summarize, type Carried, type Summary } from "@/lib/domain/carry";
+import { diffFields, listChanges, similarity, type Change, type FieldDiff } from "@/lib/domain/diff";
+import { contentHash } from "@/lib/domain/hash";
+import type { AdField, Channel, Finding, IssueSource, Product, Severity } from "@/lib/domain/types";
+import { liveAi, runChecks, type AiChecker } from "./checks";
+import { db } from "./db";
+
+// ---------- Row types ----------
+
+export type AdStatus = "in_review" | "sent_back" | "approved";
+export interface Ad {
+  id: number; title: string; product: Product; channel: Channel;
+  submitterName: string; submitterOrg: string; submitterKind: "marketing" | "affiliate";
+  sourceAdId: number | null; status: AdStatus; createdAt: string; updatedAt: string;
+}
+export interface Version { id: number; adId: number; number: number; fields: AdField[]; contentHash: string; submittedBy: string; note: string | null; submittedAt: string }
+export interface Check { id: number; versionId: number; status: "running" | "done" | "failed"; model: string | null; rulesChecked: number | null; error: string | null; startedAt: string; finishedAt: string | null }
+export interface Issue extends Finding { id: number; versionId: number; reviewStatus: "open" | "dismissed"; reviewerNote: string | null }
+export interface Approval { id: number; adId: number; versionId: number; versionNumber: number; contentHash: string; kind: "person" | "exact_reuse" | "approved_once_fixed"; approvedBy: string; reason: string | null; createdAt: string }
+export interface Event { id: number; adId: number; versionId: number | null; actorName: string; actorRole: "reviewer" | "submitter" | "system"; type: string; payload: Record<string, unknown>; createdAt: string }
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const toAd = (r: any): Ad => ({ id: r.id, title: r.title, product: r.product, channel: r.channel, submitterName: r.submitter_name, submitterOrg: r.submitter_org, submitterKind: r.submitter_kind, sourceAdId: r.source_ad_id, status: r.status, createdAt: r.created_at, updatedAt: r.updated_at });
+const toVersion = (r: any): Version => ({ id: r.id, adId: r.ad_id, number: r.number, fields: r.fields, contentHash: r.content_hash, submittedBy: r.submitted_by, note: r.note, submittedAt: r.submitted_at });
+const toCheck = (r: any): Check => ({ id: r.id, versionId: r.version_id, status: r.status, model: r.model, rulesChecked: r.rules_checked, error: r.error, startedAt: r.started_at, finishedAt: r.finished_at });
+const toIssue = (r: any): Issue => ({ id: r.id, versionId: r.version_id, ruleId: r.rule_id, source: r.source as IssueSource, severity: r.severity as Severity, title: r.title, explanation: r.explanation, field: r.field ?? undefined, quote: r.quote ?? undefined, quoteInPrevious: r.quote_in_previous ?? undefined, suggestion: r.suggestion ?? undefined, citation: r.citation ?? undefined, reviewStatus: r.review_status, reviewerNote: r.reviewer_note, dismissed: r.review_status === "dismissed" });
+const toEvent = (r: any): Event => ({ id: r.id, adId: r.ad_id, versionId: r.version_id, actorName: r.actor_name, actorRole: r.actor_role, type: r.type, payload: r.payload, createdAt: r.created_at });
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+function must<T>(res: { data: T | null; error: { message: string } | null }, what: string): T {
+  if (res.error) throw new Error(`${what}: ${res.error.message}`);
+  return res.data as T;
+}
+
+// ---------- Snapshot of everything (demo scale: one read per table) ----------
+
+interface Snapshot { ads: Ad[]; versions: Version[]; checks: Check[]; issues: Issue[]; approvals: Omit<Approval, "versionNumber">[]; events: Event[] }
+
+async function snapshot(): Promise<Snapshot> {
+  const [ads, versions, checks, issues, approvals, events] = await Promise.all([
+    db().from("ads").select("*").order("id"),
+    db().from("versions").select("*").order("number"),
+    db().from("checks").select("*").order("id"),
+    db().from("issues").select("*").order("id"),
+    db().from("approvals").select("*").order("id"),
+    db().from("events").select("*").order("id"),
+  ]);
+  return {
+    ads: must(ads, "load ads").map(toAd),
+    versions: must(versions, "load versions").map(toVersion),
+    checks: must(checks, "load checks").map(toCheck),
+    issues: must(issues, "load issues").map(toIssue),
+    approvals: must(approvals, "load approvals").map((r: Record<string, unknown>) => ({ id: r.id as number, adId: r.ad_id as number, versionId: r.version_id as number, contentHash: r.content_hash as string, kind: r.kind as Approval["kind"], approvedBy: r.approved_by as string, reason: r.reason as string | null, createdAt: r.created_at as string })),
+    events: must(events, "load events").map(toEvent),
+  };
+}
+
+// ---------- Views ----------
+
+export interface Base {
+  kind: "previous" | "source";
+  adId: number; title: string; number: number; fields: AdField[];
+  sentBackAt: string | null;
+}
+
+export interface Review {
+  ad: Ad;
+  versions: Version[];
+  version: Version;
+  base: Base | null;
+  check: Check | null;
+  issues: Issue[];
+  diffs: FieldDiff[];
+  changes: Change[];
+  carried: Carried<Issue>;
+  summary: Summary;
+  approval: Approval | null;
+  events: Event[];
+  similarity: number | null;
+  sourceAd: Ad | null;
+}
+
+function buildReview(s: Snapshot, adId: number, versionNumber?: number): Review {
+  const ad = s.ads.find((a) => a.id === adId);
+  if (!ad) throw new Error(`Ad ${adId} not found`);
+  const versions = s.versions.filter((v) => v.adId === adId);
+  const version = versionNumber ? versions.find((v) => v.number === versionNumber)! : versions[versions.length - 1];
+  const events = s.events.filter((e) => e.adId === adId);
+
+  let base: Base | null = null;
+  let earlier: Issue[] = [];
+  const sourceAd = ad.sourceAdId ? s.ads.find((a) => a.id === ad.sourceAdId) ?? null : null;
+  if (version.number > 1) {
+    const prev = versions.find((v) => v.number === version.number - 1)!;
+    const sentBack = events.filter((e) => e.type === "sent_back" && e.versionId === prev.id).at(-1);
+    base = { kind: "previous", adId, title: ad.title, number: prev.number, fields: prev.fields, sentBackAt: sentBack?.createdAt ?? null };
+    earlier = s.issues.filter((i) => i.versionId === prev.id);
+  } else if (sourceAd) {
+    const approval = s.approvals.filter((a) => a.adId === sourceAd.id).at(-1);
+    const approved = approval && s.versions.find((v) => v.id === approval.versionId);
+    if (approved) base = { kind: "source", adId: sourceAd.id, title: sourceAd.title, number: approved.number, fields: approved.fields, sentBackAt: null };
+  }
+
+  const check = s.checks.filter((c) => c.versionId === version.id).at(-1) ?? null;
+  const issues = s.issues.filter((i) => i.versionId === version.id);
+  const open = issues.filter((i) => i.reviewStatus === "open");
+  const carried = carryIssues(earlier, open);
+  const diffs = diffFields(base?.fields ?? null, version.fields);
+  const summary = summarize(
+    { fixed: carried.fixed.length, stillOpen: carried.stillOpen.length, added: carried.added.length },
+    base?.kind === "previous" ? base.number : null,
+  );
+  const a = s.approvals.filter((x) => x.adId === adId).at(-1);
+  const approval = a ? { ...a, versionNumber: s.versions.find((v) => v.id === a.versionId)!.number } : null;
+
+  return {
+    ad, versions, version, base, check, issues, diffs, changes: listChanges(diffs), carried, summary, approval, events,
+    similarity: base?.kind === "source" ? similarity(base.fields, version.fields) : null, sourceAd,
+  };
+}
+
+export async function getReview(adId: number, versionNumber?: number): Promise<Review> {
+  return buildReview(await snapshot(), adId, versionNumber);
+}
+
+export interface QueueItem {
+  id: number; title: string; product: Product; channel: Channel;
+  submitterName: string; submitterOrg: string; submitterKind: "marketing" | "affiliate";
+  status: AdStatus; versionNumber: number; submittedAt: string;
+  checking: boolean; checkFailed: boolean;
+  problems: number; fixed: number; added: number; stillOpen: number;
+  baseKind: "previous" | "source" | null; changeCount: number;
+}
+
+export async function getQueue(): Promise<QueueItem[]> {
+  const s = await snapshot();
+  return s.ads.map((ad) => {
+    const r = buildReview(s, ad.id);
+    return {
+      id: ad.id, title: ad.title, product: ad.product, channel: ad.channel,
+      submitterName: ad.submitterName, submitterOrg: ad.submitterOrg, submitterKind: ad.submitterKind,
+      status: ad.status, versionNumber: r.version.number, submittedAt: r.version.submittedAt,
+      checking: r.check?.status === "running" || (!r.check && ad.status === "in_review"),
+      checkFailed: r.check?.status === "failed",
+      problems: r.issues.filter((i) => i.reviewStatus === "open").length,
+      fixed: r.carried.fixed.length, added: r.carried.added.length, stillOpen: r.carried.stillOpen.length,
+      baseKind: r.base?.kind ?? null, changeCount: r.changes.length,
+    };
+  });
+}
+
+// ---------- Writes ----------
+
+interface Deps {
+  ai?: AiChecker;
+  /** Run the check after the response is sent (Next's `after`). Tests run it inline. */
+  defer?: (task: () => Promise<void>) => void;
+}
+
+async function addEvent(e: { adId: number; versionId?: number | null; actorName: string; actorRole: Event["actorRole"]; type: string; payload?: Record<string, unknown> }) {
+  must(await db().from("events").insert({ ad_id: e.adId, version_id: e.versionId ?? null, actor_name: e.actorName, actor_role: e.actorRole, type: e.type, payload: e.payload ?? {} }), "record event");
+}
+
+async function setStatus(adId: number, status: AdStatus) {
+  must(await db().from("ads").update({ status, updated_at: new Date().toISOString() }).eq("id", adId), "update ad");
+}
+
+async function loadAd(adId: number): Promise<Ad> {
+  return toAd(must(await db().from("ads").select("*").eq("id", adId).single(), "load ad"));
+}
+
+async function latestVersion(adId: number): Promise<Version> {
+  return toVersion(must(await db().from("versions").select("*").eq("ad_id", adId).order("number", { ascending: false }).limit(1).single(), "load version"));
+}
+
+/** If this exact text (same product and channel) was already approved by a person, approve it again. */
+async function tryExactReuse(ad: Ad, version: Version): Promise<boolean> {
+  const candidates = [ad.id, ...(ad.sourceAdId ? [ad.sourceAdId] : [])];
+  const rows = must(await db().from("approvals").select("*, versions(number), ads(title)").in("ad_id", candidates).eq("content_hash", version.contentHash).order("id", { ascending: false }).limit(1), "find approval") as Record<string, unknown>[];
+  const match = rows[0];
+  if (!match) return false;
+  const original = match as { approved_by: string; ad_id: number; versions: { number: number }; ads: { title: string } };
+  const reason = `Exact copy of “${original.ads.title}” version ${original.versions.number}, approved by ${original.approved_by}.`;
+  must(await db().from("approvals").insert({ ad_id: ad.id, version_id: version.id, content_hash: version.contentHash, kind: "exact_reuse", approved_by: original.approved_by, reason }), "record approval");
+  await setStatus(ad.id, "approved");
+  await addEvent({ adId: ad.id, versionId: version.id, actorName: "ClearPath Review", actorRole: "system", type: "auto_approved", payload: { reason } });
+  return true;
+}
+
+export async function runChecksForVersion(versionId: number, ai: AiChecker = liveAi): Promise<void> {
+  const version = toVersion(must(await db().from("versions").select("*").eq("id", versionId).single(), "load version"));
+  const ad = await loadAd(version.adId);
+  const prev = version.number > 1
+    ? toVersion(must(await db().from("versions").select("*").eq("ad_id", ad.id).eq("number", version.number - 1).single(), "load previous"))
+    : null;
+  const check = must(await db().from("checks").insert({ version_id: versionId, status: "running" }).select("id").single(), "start check") as { id: number };
+
+  const outcome = await runChecks({ product: ad.product, channel: ad.channel, fields: version.fields }, prev?.fields ?? null, ai, { submitterKind: ad.submitterKind });
+  if (outcome.findings.length) {
+    must(await db().from("issues").insert(outcome.findings.map((f) => ({
+      version_id: versionId, check_id: check.id, rule_id: f.ruleId, source: f.source, severity: f.severity, title: f.title,
+      explanation: f.explanation, field: f.field ?? null, quote: f.quote ?? null, suggestion: f.suggestion ?? null, citation: f.citation ?? null,
+    }))), "save issues");
+  }
+  must(await db().from("checks").update({ status: outcome.status, model: outcome.model, rules_checked: outcome.rulesChecked, error: outcome.error ?? null, finished_at: new Date().toISOString() }).eq("id", check.id), "finish check");
+  await addEvent({ adId: ad.id, versionId, actorName: "ClearPath Review", actorRole: "system", type: outcome.status === "done" ? "check_finished" : "check_failed", payload: { issues: outcome.findings.length, error: outcome.error } });
+}
+
+async function afterInsert(ad: Ad, version: Version, deps: Deps) {
+  if (await tryExactReuse(ad, version)) return;
+  const task = () => runChecksForVersion(version.id, deps.ai ?? liveAi);
+  if (deps.defer) deps.defer(task);
+  else await task();
+}
+
+export interface NewAd {
+  title: string; product: Product; channel: Channel;
+  submitterName: string; submitterOrg: string; submitterKind: "marketing" | "affiliate";
+  sourceAdId?: number | null; fields: AdField[]; note?: string;
+}
+
+export async function createAd(input: NewAd, deps: Deps = {}): Promise<number> {
+  const row = must(await db().from("ads").insert({
+    title: input.title, product: input.product, channel: input.channel, submitter_name: input.submitterName,
+    submitter_org: input.submitterOrg, submitter_kind: input.submitterKind, source_ad_id: input.sourceAdId ?? null,
+  }).select("*").single(), "create ad");
+  const ad = toAd(row);
+  const version = toVersion(must(await db().from("versions").insert({
+    ad_id: ad.id, number: 1, fields: input.fields, submitted_by: input.submitterName, note: input.note ?? null,
+    content_hash: contentHash({ product: ad.product, channel: ad.channel, fields: input.fields }),
+  }).select("*").single(), "create version"));
+  await addEvent({ adId: ad.id, versionId: version.id, actorName: input.submitterName, actorRole: "submitter", type: "submitted", payload: { note: input.note ?? null } });
+  await afterInsert(ad, version, deps);
+  return ad.id;
+}
+
+export async function submitVersion(adId: number, input: { fields: AdField[]; by: string; note?: string }, deps: Deps = {}): Promise<number> {
+  const ad = await loadAd(adId);
+  if (ad.status !== "sent_back") throw new Error("Only an ad that was sent back can be resubmitted.");
+  const prev = await latestVersion(adId);
+  const version = toVersion(must(await db().from("versions").insert({
+    ad_id: adId, number: prev.number + 1, fields: input.fields, submitted_by: input.by, note: input.note ?? null,
+    content_hash: contentHash({ product: ad.product, channel: ad.channel, fields: input.fields }),
+  }).select("*").single(), "create version"));
+  await setStatus(adId, "in_review");
+  await addEvent({ adId, versionId: version.id, actorName: input.by, actorRole: "submitter", type: "resubmitted", payload: { note: input.note ?? null } });
+  await afterInsert(ad, version, deps);
+  return version.number;
+}
+
+export async function sendBack(adId: number, input: { reviewer: string; note?: string }): Promise<void> {
+  const ad = await loadAd(adId);
+  if (ad.status !== "in_review") throw new Error("Only an ad in review can be sent back.");
+  const version = await latestVersion(adId);
+  const open = must(await db().from("issues").select("id").eq("version_id", version.id).eq("review_status", "open"), "load issues") as { id: number }[];
+  await setStatus(adId, "sent_back");
+  await addEvent({ adId, versionId: version.id, actorName: input.reviewer, actorRole: "reviewer", type: "sent_back", payload: { note: input.note?.trim() || null, issueIds: open.map((i) => i.id) } });
+}
+
+export async function dismissIssue(issueId: number, input: { reviewer: string; reason?: string }): Promise<void> {
+  const issue = must(await db().from("issues").update({ review_status: "dismissed", reviewer_note: input.reason?.trim() || null }).eq("id", issueId).select("version_id, title, versions(ad_id)").single(), "dismiss issue") as unknown as { version_id: number; title: string; versions: { ad_id: number } };
+  await addEvent({ adId: issue.versions.ad_id, versionId: issue.version_id, actorName: input.reviewer, actorRole: "reviewer", type: "issue_dismissed", payload: { issueId, title: issue.title, reason: input.reason ?? null } });
+}
+
+export async function restoreIssue(issueId: number, input: { reviewer: string }): Promise<void> {
+  const issue = must(await db().from("issues").update({ review_status: "open", reviewer_note: null }).eq("id", issueId).select("version_id, title, versions(ad_id)").single(), "restore issue") as unknown as { version_id: number; title: string; versions: { ad_id: number } };
+  await addEvent({ adId: issue.versions.ad_id, versionId: issue.version_id, actorName: input.reviewer, actorRole: "reviewer", type: "issue_restored", payload: { issueId, title: issue.title } });
+}
+
+export async function approve(adId: number, input: { reviewer: string; reason?: string }): Promise<void> {
+  const ad = await loadAd(adId);
+  if (ad.status !== "in_review") throw new Error("Only an ad in review can be approved.");
+  const version = await latestVersion(adId);
+  const blocking = must(await db().from("issues").select("id").eq("version_id", version.id).eq("review_status", "open").eq("severity", "must_fix"), "load issues") as { id: number }[];
+  if (blocking.length && !input.reason?.trim()) {
+    throw new Error(`Can't approve while ${blocking.length} must-fix ${blocking.length === 1 ? "issue is" : "issues are"} open.`);
+  }
+  must(await db().from("approvals").insert({ ad_id: adId, version_id: version.id, content_hash: version.contentHash, kind: "person", approved_by: input.reviewer, reason: input.reason?.trim() || null }), "record approval");
+  await setStatus(adId, "approved");
+  await addEvent({ adId, versionId: version.id, actorName: input.reviewer, actorRole: "reviewer", type: "approved", payload: { reason: input.reason?.trim() || null, overrode: blocking.length } });
+}
+
+export async function resetDemo(opts: { seed?: boolean } = {}): Promise<void> {
+  must(await db().rpc("reset_demo"), "reset demo");
+  if (opts.seed ?? true) {
+    const { seedDemo } = await import("./seed");
+    await seedDemo();
+  }
+}
