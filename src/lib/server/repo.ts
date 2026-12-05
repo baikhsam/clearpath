@@ -110,7 +110,9 @@ function buildReview(s: Snapshot, adId: number, versionNumber?: number): Review 
   const ad = s.ads.find((a) => a.id === adId);
   if (!ad) throw new Error(`Ad ${adId} not found`);
   const versions = s.versions.filter((v) => v.adId === adId);
-  const version = versionNumber ? versions.find((v) => v.number === versionNumber)! : versions[versions.length - 1];
+  const version = versionNumber ? versions.find((v) => v.number === versionNumber) : versions.at(-1);
+  // An ad with no version was only half saved (before ads were saved all or nothing): there's nothing to show.
+  if (!version) throw new Error(`Ad ${adId} not found`);
   const events = s.events.filter((e) => e.adId === adId);
 
   let base: Base | null = null;
@@ -170,7 +172,8 @@ export interface QueueItem {
 
 export async function getQueue(): Promise<QueueItem[]> {
   const s = await snapshot();
-  return s.ads.map((ad) => {
+  const saved = new Set(s.versions.map((v) => v.adId));
+  return s.ads.filter((ad) => saved.has(ad.id)).map((ad) => {
     const r = buildReview(s, ad.id);
     return {
       id: ad.id, title: ad.title, product: ad.product, channel: ad.channel,
@@ -300,16 +303,21 @@ export interface NewAd {
 }
 
 export async function createAd(input: NewAd, deps: Deps = {}): Promise<number> {
-  const row = must(await db().from("ads").insert({
-    title: input.title, product: input.product, channel: input.channel, submitter_name: input.submitterName,
-    submitter_org: input.submitterOrg, submitter_kind: input.submitterKind, source_ad_id: input.sourceAdId ?? null,
-    created_at: ts(), updated_at: ts(),
-  }).select("*").single(), "create ad");
-  const ad = toAd(row);
-  const version = toVersion(must(await db().from("versions").insert({
-    ad_id: ad.id, number: 1, fields: input.fields, submitted_by: input.submitterName, note: input.note ?? null,
-    content_hash: contentHash({ product: ad.product, channel: ad.channel, fields: input.fields }), submitted_at: ts(),
-  }).select("*").single(), "create version"));
+  // The ad and its first version are saved in one transaction (see create_ad in the migrations),
+  // so the queue never sees an ad without a version.
+  const saved = must(await db().rpc("create_ad", {
+    p_ad: {
+      title: input.title, product: input.product, channel: input.channel, submitter_name: input.submitterName,
+      submitter_org: input.submitterOrg, submitter_kind: input.submitterKind, source_ad_id: input.sourceAdId ?? null,
+      created_at: ts(), updated_at: ts(),
+    },
+    p_version: {
+      fields: input.fields, submitted_by: input.submitterName, note: input.note ?? null, submitted_at: ts(),
+      content_hash: contentHash({ product: input.product, channel: input.channel, fields: input.fields }),
+    },
+  }), "create ad") as { ad: Record<string, unknown>; version: Record<string, unknown> };
+  const ad = toAd(saved.ad);
+  const version = toVersion(saved.version);
   await addEvent({ adId: ad.id, versionId: version.id, actorName: input.submitterName, actorRole: "submitter", type: "submitted", payload: { note: input.note ?? null } });
   await afterInsert(ad, version, deps);
   return ad.id;
