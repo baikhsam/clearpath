@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,8 @@ export function AppBar({ reviewer, submitters }: { reviewer: string; submitters:
   const slug = path.startsWith("/my/") ? path.split("/")[2] : null;
   const me = submitters.find((s) => s.slug === slug);
   const home = me ? `/my/${me.slug}` : "/";
+  // Reset erases everyone's changes, so it takes a second click to confirm.
+  const [armed, setArmed] = useState(false);
   const label = me ? `${me.kind === "affiliate" ? "Affiliate" : "Marketing"} · ${me.name}` : `Compliance · ${reviewer}`;
 
   return (
@@ -35,7 +38,7 @@ export function AppBar({ reviewer, submitters }: { reviewer: string; submitters:
       </nav>
       <div className="role">
         <span className="muted">Demo · viewing as</span>
-        <DropdownMenu>
+        <DropdownMenu onOpenChange={(open) => { if (open) setArmed(false); }}>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" className="h-9 border-[var(--input)]">{label} <span aria-hidden="true">▾</span></Button>
           </DropdownMenuTrigger>
@@ -50,11 +53,15 @@ export function AppBar({ reviewer, submitters }: { reviewer: string; submitters:
               </DropdownMenuItem>
             ))}
             <DropdownMenuSeparator />
-            <form action={resetDemo}>
-              <DropdownMenuItem asChild>
-                <button type="submit" className="w-full">Reset demo data</button>
-              </DropdownMenuItem>
-            </form>
+            {armed ? (
+              <form action={resetDemo}>
+                <DropdownMenuItem asChild>
+                  <button type="submit" className="w-full font-medium text-[var(--delete-ink)]">Confirm: erase all changes and reset</button>
+                </DropdownMenuItem>
+              </form>
+            ) : (
+              <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setArmed(true); }}>Reset demo data…</DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
