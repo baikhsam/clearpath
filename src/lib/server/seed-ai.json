@@ -19,8 +19,9 @@
         "severity": "must_fix",
         "title": "Promises approval",
         "citation": "FTC Act §5",
-        "explanation": "Saying approval is guaranteed is misleading because some applicants are declined, and the loan is subject to credit approval.",
-        "suggestion": "Replace with \"Apply today for a fast decision\" or \"Check if you qualify\", and keep the subject to credit approval disclosure.",
+        "explanation": "Saying approval is guaranteed is misleading because some applicants are declined.",
+        "suggestion": "Remove the guarantee and state that approval is subject to credit approval, as in ClearPath's terms.",
+        "replacement": "Approval subject to credit approval",
         "field": "headline",
         "quote": "Guaranteed approval"
       }
@@ -36,10 +37,11 @@
         "severity": "must_fix",
         "title": "Treats prequalification as approval",
         "citation": "Reg N §1014.3",
-        "explanation": "This tells readers that prequalification is a loan approval with a locked rate, which it is not.",
-        "suggestion": "Replace with: \"Prequalification is not a loan approval or rate lock. Check how much home you may be able to afford today.\"",
+        "explanation": "The ad says a rate is locked and a loan is approved, but prequalification is neither a loan approval nor a rate commitment.",
+        "suggestion": "Remove the claims of a locked rate and an approved loan, and state that prequalification is not a loan approval or commitment to lend.",
+        "replacement": "Prequalification is not a loan approval or a rate lock",
         "field": "description",
-        "quote": "Your rate is locked and your loan is approved."
+        "quote": "Your rate is locked and your loan is approved"
       }
     ]
   },
@@ -53,8 +55,9 @@
         "severity": "must_fix",
         "title": "Paid relationship not disclosed",
         "citation": "16 CFR §255.5",
-        "explanation": "This article recommends ClearPath but does not say the publisher is paid by ClearPath, so readers cannot tell the recommendation is paid.",
-        "suggestion": "Add a clear disclosure near the top of the article, such as: \"ClearPath compensates [Publisher Name] when readers apply through our links. This does not affect our rankings.\"",
+        "explanation": "This article recommends ClearPath, but it does not say the publisher is paid by ClearPath, so readers can't tell the recommendation is paid.",
+        "suggestion": "Add a clear disclosure next to the recommendation stating that the publisher is paid by ClearPath when readers apply or get a loan.",
+        "replacement": "Our top pick this year is ClearPath. Disclosure: this publisher is paid by ClearPath.",
         "field": "body",
         "quote": "Our top pick this year is ClearPath."
       },
@@ -64,10 +67,11 @@
         "severity": "should_fix",
         "title": "Possibly misleading claim",
         "citation": "FTC Act §5",
-        "explanation": "The unqualified word \"Best\" presents one publisher's ranking as an objective fact about the whole market.",
-        "suggestion": "Use a qualified title such as \"Our picks for the best personal loans of 2026\" and state the criteria used to rank the lenders.",
-        "field": "title",
-        "quote": "Best personal loans of 2026"
+        "explanation": "Funds arrive the next business day only after approval, and the ad leaves that condition out.",
+        "suggestion": "Add that the timing applies after approval.",
+        "replacement": "get funds as soon as the next business day after approval",
+        "field": "body",
+        "quote": "get funds as soon as the next business day"
       }
     ]
   },

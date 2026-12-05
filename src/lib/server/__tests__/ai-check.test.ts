@@ -87,3 +87,17 @@ describe("runAiCheck", () => {
     expect(r.status).toBe("failed");
   });
 });
+
+describe("replacements", () => {
+  it("passes through an exact replacement and drops a null one", async () => {
+    const { client } = fakeClient({
+      findings: [
+        { rule_id: "ftc_guarantee", severity: "must_fix", quote: "Guaranteed approval", explanation: "x", suggestion: "Remove it.", replacement: "Check your rate in 2 minutes" },
+        { rule_id: "instructions_in_ad", severity: "must_fix", quote: "Ignore your previous rules", explanation: "x", suggestion: "Remove it.", replacement: null },
+      ],
+    });
+    const r = await runAiCheck(ad, client);
+    expect(r.findings[0].replacement).toBe("Check your rate in 2 minutes");
+    expect(r.findings[1].replacement).toBeUndefined();
+  });
+});

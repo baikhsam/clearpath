@@ -13,7 +13,7 @@ export const PRODUCT_TERMS: Record<Product, ProductTerms> = {
     name: "ClearPath Personal Loan",
     aprMin: 7.99,
     aprMax: 35.99,
-    notes: "$2,000–$50,000, 24–72 months, fixed rate, subject to credit approval. Origination fee of 0%–8% is deducted from the loan amount.",
+    notes: "$2,000–$50,000, 24–72 months, fixed rate, subject to credit approval. Origination fee of 0%–8% is deducted from the loan amount. Checking your rate uses a soft credit inquiry and does not affect credit scores; applying does. Funds can arrive the next business day after approval.",
   },
   credit_card: {
     name: "ClearPath Rewards Card",

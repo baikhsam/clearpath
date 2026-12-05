@@ -28,6 +28,8 @@ export interface Finding {
   quote?: string;
   quoteInPrevious?: boolean;
   suggestion?: string;
+  /** Exact text to put in place of the quote ("" removes it). Only when there is one right rewrite. */
+  replacement?: string;
   citation?: string;
   dismissed?: boolean;
 }

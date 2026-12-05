@@ -22,8 +22,11 @@ export async function seedDemo(): Promise<void> {
       const id = ids.get(step.key);
       switch (step.kind) {
         case "create": {
-          const { kind: _k, key, hoursAgo: _h, sourceKey, ...ad } = step;
-          ids.set(key, await repo.createAd({ ...ad, sourceAdId: sourceKey ? ids.get(sourceKey) : null }, { ai: recordedAi }));
+          const { title, product, channel, submitterName, submitterOrg, submitterKind, fields, note, sourceKey } = step;
+          ids.set(step.key, await repo.createAd(
+            { title, product, channel, submitterName, submitterOrg, submitterKind, fields, note, sourceAdId: sourceKey ? ids.get(sourceKey) : null },
+            { ai: recordedAi },
+          ));
           break;
         }
         case "sendBack": await repo.sendBack(id!, { reviewer: REVIEWER, note: step.note }); break;

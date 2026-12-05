@@ -31,7 +31,7 @@ export interface Event { id: number; adId: number; versionId: number | null; act
 const toAd = (r: any): Ad => ({ id: r.id, title: r.title, product: r.product, channel: r.channel, submitterName: r.submitter_name, submitterOrg: r.submitter_org, submitterKind: r.submitter_kind, sourceAdId: r.source_ad_id, status: r.status, createdAt: r.created_at, updatedAt: r.updated_at });
 const toVersion = (r: any): Version => ({ id: r.id, adId: r.ad_id, number: r.number, fields: r.fields, contentHash: r.content_hash, submittedBy: r.submitted_by, note: r.note, submittedAt: r.submitted_at });
 const toCheck = (r: any): Check => ({ id: r.id, versionId: r.version_id, status: r.status, model: r.model, rulesChecked: r.rules_checked, error: r.error, startedAt: r.started_at, finishedAt: r.finished_at });
-const toIssue = (r: any): Issue => ({ id: r.id, versionId: r.version_id, ruleId: r.rule_id, source: r.source as IssueSource, severity: r.severity as Severity, title: r.title, explanation: r.explanation, field: r.field ?? undefined, quote: r.quote ?? undefined, quoteInPrevious: r.quote_in_previous ?? undefined, suggestion: r.suggestion ?? undefined, citation: r.citation ?? undefined, reviewStatus: r.review_status, reviewerNote: r.reviewer_note, dismissed: r.review_status === "dismissed" });
+const toIssue = (r: any): Issue => ({ id: r.id, versionId: r.version_id, ruleId: r.rule_id, source: r.source as IssueSource, severity: r.severity as Severity, title: r.title, explanation: r.explanation, field: r.field ?? undefined, quote: r.quote ?? undefined, quoteInPrevious: r.quote_in_previous ?? undefined, suggestion: r.suggestion ?? undefined, replacement: r.replacement ?? undefined, citation: r.citation ?? undefined, reviewStatus: r.review_status, reviewerNote: r.reviewer_note, dismissed: r.review_status === "dismissed" });
 const toEvent = (r: any): Event => ({ id: r.id, adId: r.ad_id, versionId: r.version_id, actorName: r.actor_name, actorRole: r.actor_role, type: r.type, payload: r.payload, createdAt: r.created_at });
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -208,6 +208,7 @@ export async function runChecksForVersion(versionId: number, ai: AiChecker = liv
     must(await db().from("issues").insert(outcome.findings.map((f) => ({
       version_id: versionId, check_id: check.id, rule_id: f.ruleId, source: f.source, severity: f.severity, title: f.title,
       explanation: f.explanation, field: f.field ?? null, quote: f.quote ?? null, suggestion: f.suggestion ?? null, citation: f.citation ?? null, created_at: ts(),
+      replacement: f.replacement ?? null, quote_in_previous: f.quoteInPrevious ?? false,
     }))), "save issues");
   }
   must(await db().from("checks").update({ status: outcome.status, model: outcome.model, rules_checked: outcome.rulesChecked, error: outcome.error ?? null, finished_at: ts() }).eq("id", check.id), "finish check");

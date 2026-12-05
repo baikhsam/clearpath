@@ -122,6 +122,7 @@ export function runRuleChecks(ad: { product: Product; fields: AdField[] }): Find
         quote: p.quote,
         explanation: `${terms.name} APRs run from ${terms.aprMin}% to ${terms.aprMax}%. ${p.value}% isn't offered.`,
         suggestion: `Use a rate ClearPath offers, e.g. “as low as ${terms.aprMin}% APR.”`,
+        replacement: p.quote.replace(/\d{1,2}(?:\.\d{1,2})?/, String(terms.aprMin)),
       }));
     }
   }
@@ -138,6 +139,7 @@ export function runRuleChecks(ad: { product: Product; fields: AdField[] }): Find
         quote: pay.text,
         explanation: `At ${aprs[0].value}% APR over ${months[1]} months, $${money(principal[1]).toLocaleString("en-US")} costs $${expected.toFixed(2)} a month, not $${stated.toFixed(2)}.`,
         suggestion: `Use $${Math.ceil(expected)}/month, or change the amount, APR or term.`,
+        replacement: pay.text.replace(/\$\s?[\d,]+(?:\.\d{2})?/, `$${Math.ceil(expected)}`),
       }));
     }
   }
@@ -161,6 +163,7 @@ export function checkRemovedDisclosures(prev: AdField[], next: AdField[]): Findi
           quoteInPrevious: true,
           explanation: `“${s}” was in the previous version and has been removed.`,
           suggestion: "Put it back.",
+          replacement: s,
         }));
       }
     }
