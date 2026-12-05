@@ -6,7 +6,6 @@ const PAYMENT = /\$\s?\d[\d,]*(?:\.\d{2})?\s*(?:\/\s*mo(?:nth)?\b|per month\b|a 
 const TERM = /\b(\d{1,3})[\s-]?(?:months?|mos?\b|monthly payments|payments)\b|\b(\d{1,2})[\s-]?years?\b/i;
 const DOWN = /\b\d{1,2}%\s+down\b|\bdown payment (?:of|as low as)\b/i;
 const FINANCE_CHARGE = /\bfinance charges?\b/i;
-const APR_WORDS = /\bAPRs?\b|annual percentage rate/i;
 const OPEN_END_TRIGGER = /\bno annual (?:membership )?fees?\b|\$0 annual fee|\bannual fee of\b|\bintro(?:ductory)? (?:APR|rate)\b|\b0% intro\b|\bno interest\b|\bbalance transfer fee\b/i;
 const PERCENT = /(\d{1,2}(?:\.\d{1,2})?)\s?%/g;
 const NOT_A_RATE_AFTER = /^\s*(?:cash ?back|back|down|off|of\b|more|less|rewards?)/i;

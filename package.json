@@ -9,9 +9,10 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "eval": "vitest run -c vitest.eval.config.ts",
+    "eval": "vitest run -c vitest.eval.config.ts evals/ai-check.eval.ts",
     "check": "tsc --noEmit && eslint && vitest run && next build",
-    "test:int": "vitest run -c vitest.int.config.ts"
+    "test:int": "vitest run -c vitest.int.config.ts",
+    "seed:record": "vitest run -c vitest.eval.config.ts evals/record-seed.eval.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

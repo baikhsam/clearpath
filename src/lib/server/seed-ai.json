@@ -1,0 +1,84 @@
+{
+  "a73b757a462de6038cf49de261d3085ee1a23b270da418e195bc7b7e089a587f": {
+    "key": "debt",
+    "model": "claude-haiku-5-5",
+    "findings": []
+  },
+  "57678091a80dc54a2d67bdd59f1b4f259151404a55930381a6564e312dfdded7": {
+    "key": "spring",
+    "model": "claude-haiku-5-5",
+    "findings": []
+  },
+  "fcdd22eee6de6fc73868b768004f77b0fa541f794b5fb2ed16e7f7cb0aca8865": {
+    "key": "spring",
+    "model": "claude-haiku-5-5",
+    "findings": [
+      {
+        "ruleId": "ftc_guarantee",
+        "source": "ai",
+        "severity": "must_fix",
+        "title": "Promises approval",
+        "citation": "FTC Act §5",
+        "explanation": "Saying approval is guaranteed is misleading because some applicants are declined, and the loan is subject to credit approval.",
+        "suggestion": "Replace with \"Apply today for a fast decision\" or \"Check if you qualify\", and keep the subject to credit approval disclosure.",
+        "field": "headline",
+        "quote": "Guaranteed approval"
+      }
+    ]
+  },
+  "c5378313807195dc18e02aba13bd942a29288df28a9b27960cfd620f698486e6": {
+    "key": "mortgage",
+    "model": "claude-haiku-5-5",
+    "findings": [
+      {
+        "ruleId": "mortgage_prequal",
+        "source": "ai",
+        "severity": "must_fix",
+        "title": "Treats prequalification as approval",
+        "citation": "Reg N §1014.3",
+        "explanation": "This tells readers that prequalification is a loan approval with a locked rate, which it is not.",
+        "suggestion": "Replace with: \"Prequalification is not a loan approval or rate lock. Check how much home you may be able to afford today.\"",
+        "field": "description",
+        "quote": "Your rate is locked and your loan is approved."
+      }
+    ]
+  },
+  "d51f9a1f04eef6e9699619be0a872ad83a0a5d03bbeccdf6421106e629663629": {
+    "key": "article",
+    "model": "claude-haiku-5-5",
+    "findings": [
+      {
+        "ruleId": "affiliate_disclosure",
+        "source": "ai",
+        "severity": "must_fix",
+        "title": "Paid relationship not disclosed",
+        "citation": "16 CFR §255.5",
+        "explanation": "This article recommends ClearPath but does not say the publisher is paid by ClearPath, so readers cannot tell the recommendation is paid.",
+        "suggestion": "Add a clear disclosure near the top of the article, such as: \"ClearPath compensates [Publisher Name] when readers apply through our links. This does not affect our rankings.\"",
+        "field": "body",
+        "quote": "Our top pick this year is ClearPath."
+      },
+      {
+        "ruleId": "misleading_other",
+        "source": "ai",
+        "severity": "should_fix",
+        "title": "Possibly misleading claim",
+        "citation": "FTC Act §5",
+        "explanation": "The unqualified word \"Best\" presents one publisher's ranking as an objective fact about the whole market.",
+        "suggestion": "Use a qualified title such as \"Our picks for the best personal loans of 2026\" and state the criteria used to rank the lenders.",
+        "field": "title",
+        "quote": "Best personal loans of 2026"
+      }
+    ]
+  },
+  "5f10d29a5d024b2a7b4b34879c9ca18217ac2b31441929663fec56cbf9645fed": {
+    "key": "ratehub",
+    "model": "claude-haiku-5-5",
+    "findings": []
+  },
+  "b4a00bc1a5e5d554818e0201ad101adbdcb7cfe08554e1e98a05480464667119": {
+    "key": "card",
+    "model": "claude-haiku-5-5",
+    "findings": []
+  }
+}
