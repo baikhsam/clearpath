@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
+import { BADGE } from "@/components/badges";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { getQueue, type QueueItem } from "@/lib/server/repo";
 import { CHANNEL_LABEL, PRODUCT_LABEL } from "@/lib/domain/types";
@@ -71,7 +72,7 @@ async function Queue({ searchParams }: { searchParams: PageProps<"/">["searchPar
               <div className="c4 att"><Attention q={q} tab={tab.id} /></div>
               <div className="c2 s">
                 {q.submitterKind === "affiliate"
-                  ? <>{q.submitterOrg} <Badge variant="outline" className="ml-1">Affiliate</Badge></>
+                  ? <>{q.submitterOrg} <Badge className={`ml-1 ${BADGE.neutral}`}>Affiliate</Badge></>
                   : <>{q.submitterName} · Marketing</>}
               </div>
               <div className="c5 wait">{waited(q.since)}</div>

@@ -213,8 +213,16 @@ export async function runChecksForVersion(versionId: number, ai: AiChecker = liv
   const check = must(await db().from("checks").insert({ version_id: versionId, status: "running", started_at: ts() }).select("id").single(), "start check") as { id: number };
 
   const outcome = await runChecks({ product: ad.product, channel: ad.channel, fields: version.fields }, prev?.fields ?? null, ai, { submitterKind: ad.submitterKind });
+  // An issue the reviewer already dismissed on the previous version stays dismissed.
+  const earlierDismissed = prev
+    ? (must(await db().from("issues").select("*").eq("version_id", prev.id).eq("review_status", "dismissed"), "load dismissed") as unknown[]).map(toIssue)
+    : [];
+  const carried = carryIssues(earlierDismissed, outcome.findings);
+  const keptDismissed = new Map(carried.dismissedEarlier.map((f) => [f, earlierDismissed.find((e) => carryIssues([e], [f]).dismissedEarlier.length)!]));
   if (outcome.findings.length) {
     must(await db().from("issues").insert(outcome.findings.map((f) => ({
+      review_status: keptDismissed.has(f) ? "dismissed" : "open",
+      reviewer_note: keptDismissed.has(f) ? `Dismissed on version ${prev!.number}${keptDismissed.get(f)!.reviewerNote ? `: ${keptDismissed.get(f)!.reviewerNote!.replace(/^Dismissed on version \d+: /, "")}` : ""}` : null,
       version_id: versionId, check_id: check.id, rule_id: f.ruleId, source: f.source, severity: f.severity, title: f.title,
       explanation: f.explanation, field: f.field ?? null, quote: f.quote ?? null, suggestion: f.suggestion ?? null, citation: f.citation ?? null, created_at: ts(),
       replacement: f.replacement ?? null, quote_in_previous: f.quoteInPrevious ?? false,

@@ -61,3 +61,10 @@ describe("similarity", () => {
     expect(similarity(a, b)).toBeLessThan(1);
   });
 });
+
+describe("rate ranges", () => {
+  it("marks only the changed end of a range", () => {
+    const changes = listChanges(diffFields([f("h", "APR 7.99%–35.99%, terms 24–72 months.")], [f("h", "APR 6.99%–35.99%, terms 24–72 months.")]));
+    expect(changes).toEqual([expect.objectContaining({ deleted: "7.99%", inserted: "6.99%" })]);
+  });
+});

@@ -4,7 +4,7 @@ import type { RenderSegment } from "@/lib/domain/markers";
 const PIN_LABEL = { problem: "has a problem", fixed: "fixes an earlier issue", change: "change" } as const;
 
 export function Pin({ n, tone, href }: { n: number; tone: "problem" | "fixed" | "change"; href?: string }) {
-  const cls = `pin ${tone === "change" ? "" : tone}`;
+  const cls = tone === "change" ? "pin" : `pin pin-${tone}`;
   return href
     ? <a className={cls} href={href} aria-label={`Item ${n}, ${PIN_LABEL[tone]}`}>{n}</a>
     : <span className={cls} aria-hidden="true">{n}</span>;

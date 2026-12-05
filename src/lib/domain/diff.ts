@@ -26,7 +26,7 @@ export interface Change {
  * and "$10,000" stay whole, so a changed rate reads as one changed word.
  */
 export function tokenize(text: string): string[] {
-  return text.match(/\s+|[^\s.,!?;:]+(?:[.,:][^\s.,!?;:]+)*|[.,!?;:]/g) ?? [];
+  return text.match(/\s+|[^\s.,!?;:–—]+(?:[.,:][^\s.,!?;:–—]+)*|[.,!?;:–—]/g) ?? [];
 }
 
 function rawSegments(prev: string, next: string): Segment[] {

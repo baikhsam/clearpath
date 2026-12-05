@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
 import { AppBar } from "@/components/app-bar";
 import { REVIEWER, SUBMITTERS } from "@/lib/server/seed-data";
 import "./globals.css";
@@ -18,7 +19,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${adFace.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
-        <AppBar reviewer={REVIEWER} submitters={SUBMITTERS} />
+        <Suspense fallback={<header className="bar"><span className="brandmark"><i aria-hidden="true" />ClearPath Review</span></header>}>
+          <AppBar reviewer={REVIEWER} submitters={SUBMITTERS} />
+        </Suspense>
         {children}
       </body>
     </html>
