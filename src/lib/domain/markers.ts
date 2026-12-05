@@ -87,10 +87,15 @@ export function buildMarkers<T extends Finding>(
     else drafts.push({ fieldIdx, start: at, field: issue.field!, change: null, issues: [issue], fixes: [], span });
   }
 
-  // 3. Credit fixed issues to the first clean insertion in their field.
+  // 3. Credit each fixed issue to the change that removed or replaced its text;
+  //    otherwise to the first clean pure insertion, preferring the same field.
   const leftoverFixes: T[] = [];
+  const clean = [...changes.values()].filter((c) => c.issues.length === 0).sort((a, b) => a.fieldIdx - b.fieldIdx || a.start - b.start);
+  const overlaps = (x: string, y: string) => { const [p, q] = [norm(x), norm(y)]; return Boolean(p && q && (p.includes(q) || q.includes(p))); };
   for (const fx of fixedEarlier) {
-    const c = [...changes.values()].filter((c) => c.field === fx.field && c.hasInsert && c.issues.length === 0).sort((a, b) => a.start - b.start)[0];
+    const byDeletion = fx.quote ? clean.find((c) => c.deleted && overlaps(c.deleted, fx.quote!)) : undefined;
+    const inserts = clean.filter((c) => c.hasInsert && !c.deleted);
+    const c = byDeletion ?? inserts.find((c) => c.field === fx.field) ?? inserts[0];
     if (c) c.fixes.push(fx); else leftoverFixes.push(fx);
   }
 

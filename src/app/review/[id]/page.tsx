@@ -238,7 +238,7 @@ function MarkerItem({ m, r, canAct }: { m: Marker<Issue>; r: Review; canAct: boo
         )}
         {!m.change && m.fixes.length > 0 && <div className="item-tags"><Badge className={BADGE.fixed}>Fixed</Badge></div>}
         {m.fixes.length > 0 && (
-          <div className="muted">Fixes your {m.fixes.length === 1 ? "issue" : "issues"}: {m.fixes.map((f) => f.title.toLowerCase()).join(", ")}.</div>
+          <div className="muted">Fixes your {m.fixes.length === 1 ? "issue" : "issues"}: {m.fixes.map((f) => `“${f.title}”`).join(", ")}.</div>
         )}
         {m.issues.map((i, k) => (
           <div key={i.id} style={{ marginTop: k ? 16 : 0 }}>

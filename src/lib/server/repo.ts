@@ -314,3 +314,17 @@ export async function resetDemo(opts: { seed?: boolean } = {}): Promise<void> {
     await seedDemo();
   }
 }
+
+export interface ApprovedSource { id: number; title: string; product: Product; channel: Channel; fields: AdField[] }
+
+/** ClearPath's own approved ads, which affiliates can reuse or adapt. */
+export async function getApprovedSources(): Promise<ApprovedSource[]> {
+  const s = await snapshot();
+  return s.ads
+    .filter((a) => a.status === "approved" && a.submitterKind === "marketing")
+    .map((a) => {
+      const approval = s.approvals.filter((x) => x.adId === a.id).at(-1)!;
+      const v = s.versions.find((x) => x.id === approval.versionId)!;
+      return { id: a.id, title: a.title, product: a.product, channel: a.channel, fields: v.fields };
+    });
+}

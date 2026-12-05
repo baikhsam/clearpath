@@ -41,3 +41,8 @@ describe("applyFixes", () => {
     expect(applyFixes(fields, fixes)[0].text).toBe("Rates as low as 7.99% APR. Check your rate in 2 minutes.");
   });
 });
+
+it("doesn't leave a space before punctuation after removing text", () => {
+  const out = applyFixes([f("b", "No annual fee and instant approval for everyone! Earn 3%.")], [issue({ field: "b", quote: "and instant approval for everyone", replacement: "" })]);
+  expect(out[0].text).toBe("No annual fee! Earn 3%.");
+});

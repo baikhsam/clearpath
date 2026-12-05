@@ -58,3 +58,19 @@ it("gives a problem in unchanged text its own pin", () => {
   const r = buildMarkers(diffFields(a, b), b, [issue({ ruleId: "ftc_hidden_fees", field: "h", quote: "No hidden fees." })], []);
   expect(r.markers.map((m) => [m.n, m.tone, m.change ? "change" : "issue"])).toEqual([[1, "problem", "issue"], [2, "change", "change"]]);
 });
+
+it("credits each fix to the change that actually fixed it", () => {
+  const a = [f("body", "No annual fee and instant approval for everyone! Earn 3% cash back on everything."), f("fine_print", "")];
+  const b = [f("body", "No annual fee! Earn 3% cash back on up to $1,500 in purchases each quarter, then 1%."), f("fine_print", "Purchase APR: 21.24%–29.99% variable.")];
+  const fixed = [
+    issue({ ruleId: "regz_open_end_triggers", source: "rule", field: "body", quote: "No annual fee" }),
+    issue({ ruleId: "ftc_guarantee", field: "body", quote: "and instant approval for everyone" }),
+    issue({ ruleId: "misleading_other", field: "body", quote: "3% cash back on everything" }),
+  ];
+  const r = buildMarkers(diffFields(a, b), b, [], fixed);
+  expect(r.markers.map((m) => [m.n, m.tone, m.fixes.map((i) => i.ruleId)])).toEqual([
+    [1, "fixed", ["ftc_guarantee"]],
+    [2, "fixed", ["misleading_other"]],
+    [3, "fixed", ["regz_open_end_triggers"]],
+  ]);
+});

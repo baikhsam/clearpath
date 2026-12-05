@@ -16,7 +16,7 @@ export function applyFixes(fields: AdField[], issues: Finding[]): AdField[] {
     }
     const at = field.text.indexOf(i.quote);
     if (at === -1) continue;
-    field.text = (field.text.slice(0, at) + i.replacement + field.text.slice(at + i.quote.length)).replace(/ {2,}/g, " ").trim();
+    field.text = (field.text.slice(0, at) + i.replacement + field.text.slice(at + i.quote.length)).replace(/ {2,}/g, " ").replace(/ +([.,!?;:])/g, "$1").trim();
   }
   return out;
 }
