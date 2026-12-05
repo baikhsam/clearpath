@@ -78,3 +78,20 @@ describe("submitter", () => {
     expect(text).toContain("Submit for review");
   });
 });
+
+describe("export and activity", () => {
+  it("exports the queue as a spreadsheet", async () => {
+    const res = await fetch(BASE + "/export.csv");
+    expect(res.headers.get("content-type")).toContain("text/csv");
+    const text = await res.text();
+    expect(text.split("\r\n")[0]).toBe("ID,Ad,Product,Format,Submitted by,Organization,Status,Version,Since,Open issues,Approved by,How approved");
+    expect(text).toContain("Spring personal loan banner");
+  });
+  it("shows recent activity across all ads, with timings", async () => {
+    const { status, text } = await html("/history");
+    expect(status).toBe(200);
+    expect(text).toContain("Activity");
+    expect(text).toContain("approved it");
+    expect(text).toContain("Median time to first review");
+  });
+});

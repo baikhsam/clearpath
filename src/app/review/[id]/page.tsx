@@ -16,6 +16,7 @@ import { RULES } from "@/lib/domain/rules";
 import { CHANNEL_LABEL, PRODUCT_LABEL, type AdField } from "@/lib/domain/types";
 import { getReview, type Issue, type Review } from "@/lib/server/repo";
 import { ago, dateTime, plural, shortDate } from "@/lib/format";
+import { eventText } from "@/lib/events";
 
 export default function ReviewPage({ params, searchParams }: PageProps<"/review/[id]">) {
   return (
@@ -269,18 +270,6 @@ function MarkerItem({ m, r, canAct }: { m: Marker<Issue>; r: Review; canAct: boo
   );
 }
 
-const EVENT_TEXT: Record<string, (p: Record<string, unknown>) => string> = {
-  submitted: () => "submitted version 1",
-  resubmitted: () => "resubmitted",
-  check_finished: (p) => `checked it: ${plural(Number(p.issues ?? 0), "issue")} found`,
-  check_failed: (p) => `AI check failed${p.error ? `: ${p.error}` : ""}`,
-  sent_back: (p) => `sent it back${p.note ? `: “${p.note}”` : ""}`,
-  issue_dismissed: (p) => `dismissed “${p.title}”${p.reason ? `: ${p.reason}` : ""}`,
-  issue_restored: (p) => `restored “${p.title}”`,
-  approved: (p) => `approved it${p.reason ? `: ${p.reason}` : ""}`,
-  auto_approved: (p) => String(p.reason ?? "approved automatically"),
-};
-
 function History({ r }: { r: Review }) {
   const vnum = new Map(r.versions.map((v) => [v.id, v.number]));
   return (
@@ -291,7 +280,7 @@ function History({ r }: { r: Review }) {
           {[...r.events].reverse().map((e) => (
             <li key={e.id}>
               <span className="muted">{dateTime(e.createdAt)}</span>
-              <span><b>{e.actorName}</b> {(EVENT_TEXT[e.type] ?? (() => e.type))(e.payload)}{e.versionId ? <span className="subtle"> · version {vnum.get(e.versionId)}</span> : null}</span>
+              <span><b>{e.actorName}</b> {eventText(e.type, e.payload)}{e.versionId ? <span className="subtle"> · version {vnum.get(e.versionId)}</span> : null}</span>
             </li>
           ))}
         </ol>

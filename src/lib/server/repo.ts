@@ -52,7 +52,7 @@ async function snapshot(): Promise<Snapshot> {
     db().from("checks").select("*").order("id"),
     db().from("issues").select("*").order("id"),
     db().from("approvals").select("*").order("id"),
-    db().from("events").select("*").order("id"),
+    db().from("events").select("*").order("created_at").order("id"),
   ]);
   return {
     ads: must(ads, "load ads").map(toAd),
@@ -348,4 +348,40 @@ export async function getApprovedSources(): Promise<ApprovedSource[]> {
       const v = s.versions.find((x) => x.id === approval.versionId)!;
       return { id: a.id, title: a.title, product: a.product, channel: a.channel, fields: v.fields };
     });
+}
+
+export interface Activity {
+  events: (Event & { adTitle: string; versionNumber: number | null })[];
+  metrics: { medianFirstDecisionMs: number | null; roundsPerApproval: number | null; approvedWithoutRound: number; approved: number; inReview: number };
+}
+
+const median = (xs: number[]) => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+};
+
+/** Everything that happened, newest first, plus the throughput measures the app records. */
+export async function getActivity(limit = 60): Promise<Activity> {
+  const s = await snapshot();
+  const title = new Map(s.ads.map((a) => [a.id, a.title]));
+  const vnum = new Map(s.versions.map((v) => [v.id, v.number]));
+  const decisions = new Set(["sent_back", "approved", "auto_approved"]);
+  const firstDecision: number[] = [];
+  for (const v of s.versions) {
+    const d = s.events.find((e) => e.versionId === v.id && decisions.has(e.type));
+    if (d) firstDecision.push(Date.parse(d.createdAt) - Date.parse(v.submittedAt));
+  }
+  const approvedAds = s.ads.filter((a) => a.status === "approved");
+  const rounds = approvedAds.map((a) => s.versions.filter((v) => v.adId === a.id).length);
+  return {
+    events: [...s.events].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id).slice(0, limit).map((e) => ({ ...e, adTitle: title.get(e.adId) ?? "", versionNumber: e.versionId ? vnum.get(e.versionId) ?? null : null })),
+    metrics: {
+      medianFirstDecisionMs: median(firstDecision),
+      roundsPerApproval: rounds.length ? rounds.reduce((a, b) => a + b, 0) / rounds.length : null,
+      approvedWithoutRound: s.approvals.filter((a) => a.kind !== "person").length,
+      approved: approvedAds.length,
+      inReview: s.ads.filter((a) => a.status === "in_review").length,
+    },
+  };
 }
