@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { toast } from "sonner";
 import { resetDemo } from "@/app/actions";
 
 interface Person { slug: string; name: string; org: string; kind: "marketing" | "affiliate" }
@@ -57,7 +58,7 @@ export function AppBar({ reviewer, submitters }: { reviewer: string; submitters:
             ))}
             <DropdownMenuSeparator />
             {armed ? (
-              <form action={resetDemo}>
+              <form action={resetDemo} onSubmit={() => { toast.loading("Resetting demo data…", { id: "reset" }); }}>
                 <DropdownMenuItem asChild>
                   <button type="submit" className="w-full font-medium text-[var(--delete-ink)]">Confirm: erase all changes and reset</button>
                 </DropdownMenuItem>

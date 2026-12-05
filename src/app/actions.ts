@@ -121,5 +121,5 @@ export async function resubmit(slug: string, adId: number, form: FormData) {
 
 export async function resetDemo() {
   await repo.resetDemo();
-  redirect("/");
+  redirect("/?reset=1");
 }

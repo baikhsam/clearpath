@@ -13,6 +13,7 @@ import { Pin, Redline, RedlineKey } from "@/components/redline";
 import { AddIssueForm } from "@/components/add-issue-form";
 import { AnnotatableAd } from "@/components/annotatable-ad";
 import { MarkerLinks } from "@/components/marker-links";
+import { DecisionButton, DecisionProbe, DecisionProvider, SubmitButton } from "@/components/pending";
 import { addIssue, addIssueAt, approve, dismissIssue, restoreIssue, retryCheck, sendBack } from "@/app/actions";
 import { buildMarkers, type Marker, type RenderField } from "@/lib/domain/markers";
 import { previewOnceFixed } from "@/lib/domain/fixes";
@@ -58,8 +59,10 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
   const canAnnotate = r.ad.status === "in_review" && !checking;
   const plain: RenderField[] = r.version.fields.map((f) => ({ name: f.name, label: f.label, segments: f.text ? [{ kind: "equal", text: f.text, start: 0, problem: false }] : [] }));
 
+  const approveAction = approve.bind(null, r.ad.id), sendBackAction = sendBack.bind(null, r.ad.id);
+
   return (
-    <>
+    <DecisionProvider>
       <AutoRefresh active={checking} />
       <MarkerLinks />
       <div className="head">
@@ -78,22 +81,22 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
               <>
                 <div className="row">
                   <Button variant="outline" size="lg" disabled>Approve</Button>
-                  <Button size="lg" form="decision" type="submit" formAction={sendBack.bind(null, r.ad.id)}>Send back</Button>
+                  <DecisionButton size="lg" intent="send_back" action={sendBackAction} pendingText="Sending back…">Send back</DecisionButton>
                 </div>
                 <div className="reason">Approve turns on when the check finishes.</div>
               </>
             ) : open.length ? (
               <>
                 <div className="row">
-                  <Button variant="outline" size="lg" disabled={mustFix > 0} form="decision" type="submit" formAction={approve.bind(null, r.ad.id)}>Approve</Button>
-                  <Button size="lg" form="decision" type="submit" formAction={sendBack.bind(null, r.ad.id)}>Send back with {plural(open.length, "issue")}</Button>
+                  <DecisionButton variant="outline" size="lg" disabled={mustFix > 0} intent="approve" action={approveAction} pendingText="Approving…">Approve</DecisionButton>
+                  <DecisionButton size="lg" intent="send_back" action={sendBackAction} pendingText="Sending back…">Send back with {plural(open.length, "issue")}</DecisionButton>
                 </div>
                 {mustFix > 0 && <div className="reason">Approve is off while {plural(mustFix, "must-fix issue")} {mustFix === 1 ? "is" : "are"} open.</div>}
               </>
             ) : (
               <div className="row">
-                <Button variant="outline" size="lg" form="decision" type="submit" formAction={sendBack.bind(null, r.ad.id)}>Send back</Button>
-                <Button size="lg" form="decision" type="submit" formAction={approve.bind(null, r.ad.id)}>Approve version {r.version.number}</Button>
+                <DecisionButton variant="outline" size="lg" intent="send_back" action={sendBackAction} pendingText="Sending back…">Send back</DecisionButton>
+                <DecisionButton size="lg" intent="approve" action={approveAction} pendingText="Approving…">Approve version {r.version.number}</DecisionButton>
               </div>
             )}
           </div>
@@ -151,7 +154,7 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
                 <div>
                   <div><b>The AI check didn&apos;t finish.</b> {r.check.error}</div>
                   <div className="muted" style={{ fontSize: 13 }}>Rule checks still ran. You can review manually or try again.</div>
-                  <form action={retryCheck.bind(null, r.ad.id)} style={{ marginTop: 8 }}><Button variant="outline" size="sm" type="submit">Try the AI check again</Button></form>
+                  <form action={retryCheck.bind(null, r.ad.id)} style={{ marginTop: 8 }}><SubmitButton variant="outline" size="sm" pendingText="Starting the check…">Try the AI check again</SubmitButton></form>
                 </div>
               </div>
             )}
@@ -168,7 +171,7 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
                 {dismissed.map((i) => (
                   <div key={i.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", marginTop: 8 }}>
                     <span><b className="text-foreground">{i.title}</b>{i.quote && <> · <span className="quote">{i.quote}</span></>}{i.reviewerNote && <> · {i.reviewerNote}</>}</span>
-                    {r.ad.status === "in_review" && <form action={restoreIssue.bind(null, i.id)}><Button variant="ghost" size="sm" type="submit">Restore</Button></form>}
+                    {r.ad.status === "in_review" && <form action={restoreIssue.bind(null, i.id)}><SubmitButton variant="ghost" size="sm" pendingText="Restoring…">Restore</SubmitButton></form>}
                   </div>
                 ))}
               </details>
@@ -188,6 +191,7 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
 
             {r.ad.status === "in_review" && (
               <form id="decision" style={{ marginTop: 16 }}>
+                <DecisionProbe />
                 <label className="flabel" htmlFor="note">Note to {firstName} <span className="subtle">(optional)</span></label>
                 <Textarea id="note" name="note" rows={3} placeholder="Add context for the issues above…" className="border-[var(--input)] bg-card" />
                 {onceFixed && <OnceFixed r={r} preview={onceFixed} firstName={firstName} />}
@@ -198,7 +202,7 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
       </div>
 
       <History r={r} />
-    </>
+    </DecisionProvider>
   );
 }
 
@@ -301,7 +305,7 @@ function MarkerItem({ m, r, canAct }: { m: Marker<Issue>; r: Review; canAct: boo
               <form className="item-a dismiss" action={dismissIssue.bind(null, i.id)}>
                 <label className="sr-only" htmlFor={`why-${i.id}`}>Why dismiss “{i.title}”?</label>
                 <Input id={`why-${i.id}`} name="reason" required minLength={3} maxLength={300} placeholder="Why dismiss it? (required)" className="h-8 border-[var(--input)] bg-card text-sm" />
-                <Button variant="outline" size="sm" type="submit" className="border-[var(--input)]">Dismiss</Button>
+                <SubmitButton variant="outline" size="sm" pendingText="Dismissing…" className="border-[var(--input)]">Dismiss</SubmitButton>
               </form>
             )}
           </div>
