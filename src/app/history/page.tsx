@@ -6,6 +6,8 @@ import { dateTime, plural } from "@/lib/format";
 import { eventText } from "@/lib/events";
 import { ActivitySkeleton } from "@/components/skeletons";
 
+export const metadata = { title: "Activity" };
+
 export default function HistoryPage() {
   return (
     <main className="page">

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -9,6 +11,8 @@ import { SUBMITTERS } from "@/lib/server/seed-data";
 import { CHANNEL_LABEL, PRODUCT_LABEL } from "@/lib/domain/types";
 import { ago } from "@/lib/format";
 import { toFixText } from "@/lib/domain/wording";
+
+export const metadata = { title: "My ads" };
 
 export default function MyAdsPage({ params }: PageProps<"/my/[who]">) {
   return (
@@ -40,7 +44,7 @@ async function MyAds({ params }: { params: PageProps<"/my/[who]">["params"] }) {
             {me.kind === "affiliate" && <span className="dot">Affiliate partner. This page is your private link; no account needed.</span>}
           </div>
         </div>
-        <Link className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground" href={`/my/${me.slug}/new`}>Submit an ad</Link>
+        <Button asChild className="h-9 px-4"><Link href={`/my/${me.slug}/new`}><Plus aria-hidden="true" />Submit an ad</Link></Button>
       </div>
       {mine.length === 0 ? (
         <p className="empty">You haven&apos;t submitted anything yet.</p>

@@ -12,7 +12,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 const adFace = Bricolage_Grotesque({ variable: "--font-ad", subsets: ["latin"], weight: "700" });
 
 export const metadata: Metadata = {
-  title: "ClearPath Review",
+  title: { default: "ClearPath Review", template: "%s · ClearPath Review" },
   description: "Change-aware marketing compliance review",
 };
 
