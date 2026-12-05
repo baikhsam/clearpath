@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 560" width="1320" height="560" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="How an ad gets approved today, with two loops that send it back for a full review">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#64748b"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c2410c"/></marker>
+  </defs>
+  <style>
+    .box{fill:#fff;stroke:#94a3b8;stroke-width:1.5}
+    .hot{fill:#ffedd5;stroke:#c2410c;stroke-width:2.5}
+    .wait{fill:#f1f5f9;stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:6 4}
+    .t{font-size:16px;fill:#0f172a;text-anchor:middle}
+    .b{font-weight:600}
+    .lane{font-size:15px;font-weight:600;fill:#475569}
+    .line{fill:none;stroke:#64748b;stroke-width:1.8;marker-end:url(#a)}
+    .loop{fill:none;stroke:#c2410c;stroke-width:3;marker-end:url(#r)}
+    .lab{font-size:15px;fill:#475569}
+    .hl{font-size:15px;font-weight:600;fill:#c2410c;text-anchor:middle}
+  </style>
+  <rect width="1320" height="560" fill="#fff"/>
+  <text x="24" y="38" font-size="22" font-weight="700" fill="#0f172a">How an ad gets approved today</text>
+  <rect x="868" y="20" width="22" height="22" rx="4" class="hot"/><text x="898" y="37" class="lab">Takes a lot of reviewer time</text>
+  <rect x="1128" y="20" width="22" height="22" rx="4" class="wait"/><text x="1158" y="37" class="lab">Ad is just waiting</text>
+
+  <rect x="24" y="62" width="1272" height="228" rx="10" fill="#f8fafc"/>
+  <rect x="24" y="300" width="1272" height="200" rx="10" fill="#eef2f7"/>
+  <text x="40" y="205" class="lane">Marketer</text><text x="40" y="224" class="lane">or affiliate</text>
+  <text x="40" y="396" class="lane">Compliance</text><text x="40" y="415" class="lane">reviewer</text>
+
+  <!-- loop: new versions -->
+  <path class="loop" d="M1205 174V108H230V174"/>
+  <rect x="600" y="94" width="236" height="28" fill="#f8fafc"/>
+  <text x="718" y="113" class="hl">Every new version starts over</text>
+
+  <!-- submitter lane -->
+  <rect x="155" y="176" width="150" height="68" rx="8" class="box"/><text x="230" y="215" class="t">Email the ad</text>
+  <rect x="765" y="176" width="150" height="68" rx="8" class="box"/><text x="840" y="206" class="t">Fix the ad</text><text x="840" y="227" class="t">and resend</text>
+  <rect x="955" y="176" width="130" height="68" rx="8" class="box"/><text x="1020" y="215" class="t">Run the ad</text>
+  <rect x="1130" y="176" width="150" height="68" rx="8" class="box"/><text x="1205" y="206" class="t">Make a</text><text x="1205" y="227" class="t">new version</text>
+
+  <!-- reviewer lane -->
+  <rect x="155" y="366" width="150" height="68" rx="8" class="box"/><text x="230" y="396" class="t">Add it to the</text><text x="230" y="417" class="t">spreadsheet</text>
+  <rect x="350" y="366" width="130" height="68" rx="8" class="wait"/><text x="415" y="405" class="t">Wait in line</text>
+  <rect x="525" y="366" width="170" height="68" rx="8" class="hot"/><text x="610" y="396" class="t b">Read the</text><text x="610" y="417" class="t b">whole ad</text>
+  <path d="M840 350L905 400L840 450L775 400Z" class="box"/><text x="840" y="405" class="t">Problems?</text>
+  <rect x="955" y="366" width="130" height="68" rx="8" class="box"/><text x="1020" y="405" class="t">Approve it</text>
+
+  <!-- flow -->
+  <path class="line" d="M230 244V364"/>
+  <path class="line" d="M305 400H348"/>
+  <path class="line" d="M480 400H523"/>
+  <path class="line" d="M695 400H773"/>
+  <path class="line" d="M905 400H953"/><text x="918" y="390" class="lab">No</text>
+  <path class="line" d="M840 350V246"/><text x="850" y="330" class="lab">Yes, email feedback</text>
+  <path class="line" d="M1020 366V246"/>
+  <path class="line" d="M1085 210H1128"/>
+
+  <!-- loop: rounds -->
+  <path class="loop" d="M765 210H610V363"/>
+  <text x="598" y="262" class="hl" style="text-anchor:end">Every fix means</text>
+  <text x="598" y="281" class="hl" style="text-anchor:end">another full read</text>
+
+  <text x="24" y="535" class="lab">Our best guess. The brief only says review happens in Excel and email.</text>
+</svg>
