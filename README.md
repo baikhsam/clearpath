@@ -2,7 +2,7 @@
 
 Change-aware marketing compliance review for ClearPath Financial (fictional), built as a take-home project.
 
-**Live app:** https://clearpath-sam-baiks-projects.vercel.app
+**Live app:** https://clearpath-livid-one.vercel.app
 
 ## The problem
 
