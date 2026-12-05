@@ -209,6 +209,26 @@
   .item-a { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .checked { padding-top: 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted-foreground); }
   .checked summary { cursor: pointer; }
+  /* Disclosure chevron, the same on every expandable section */
+  details > summary { list-style: none; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s ease; }
+  details[open] > summary::before { transform: rotate(45deg); }
+  details > summary.panel-h { justify-content: flex-start; }
+  details > summary:hover { color: var(--foreground); }
+  @media (prefers-reduced-motion: reduce) { details > summary::before { transition: none; } }
+  .rules { list-style: none; padding-left: 0 !important; display: grid; gap: 6px; }
+  .rules li { display: flex; gap: 8px; align-items: flex-start; }
+  .rules svg { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--insert-line); }
+  .rules li.hit { color: var(--foreground); }
+  .rules li.hit svg { color: var(--delete-ink); }
+  .dismiss-open { margin-left: -10px; color: var(--muted-foreground); }
+  /* The decision again, under the note, so writing the note and sending it happen in one place */
+  .decision-foot { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .decision-foot .actions { align-items: stretch; }
+  .decision-foot .actions .row > * { flex: 1; }
+  .decision-foot .reason { text-align: left; max-width: none; }
+  @media (min-width: 901px) { .ad-col.is-sticky { position: sticky; top: 16px; } }
   .checked ul { margin: 8px 0 0; padding-left: 18px; }
   .badge-turn { background: var(--turn-bg); color: var(--turn-ink); border-color: transparent; }
   .badge-must { background: var(--delete-bg); color: var(--delete-ink); border-color: transparent; font-weight: 600; }
