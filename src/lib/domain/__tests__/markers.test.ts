@@ -29,7 +29,31 @@ describe("buildMarkers on a resubmission", () => {
     const head = r.fields[0].segments;
     expect(head.filter((s) => s.problem).map((s) => s.text)).toEqual(["Guaranteed approval"]);
     expect(head.filter((s) => s.pin).map((s) => [s.text, s.pin!.n])).toEqual([["for 60 months at 7.99% APR", 1], ["—", 2]]);
-    expect(r.fields[1].segments).toEqual([{ kind: "delete", text: "*Subject to credit approval.", problem: false, pin: { n: 3, tone: "problem" } }]);
+    expect(r.fields[1].segments).toEqual([{ kind: "delete", text: "*Subject to credit approval.", start: 0, problem: false, refs: [3], pin: { n: 3, tone: "problem" } }]);
+  });
+
+  it("gives every segment its position in the current text, so a selection can be mapped back to it", () => {
+    for (const [i, field] of r.fields.entries()) {
+      for (const s of field.segments) {
+        if (s.kind !== "delete") expect(v2[i].text.slice(s.start, s.start + s.text.length)).toBe(s.text);
+      }
+    }
+  });
+
+  it("places a deletion at the position it was removed from", () => {
+    const a = [f("h", "Rates from 7.99% APR.")];
+    const b = [f("h", "Rates from 8.99% APR.")];
+    const segs = buildMarkers(diffFields(a, b), b, [], []).fields[0].segments;
+    expect(segs.filter((s) => s.kind !== "equal").map((s) => [s.kind, s.text, s.start])).toEqual([["delete", "7.99%", 11], ["insert", "8.99%", 11]]);
+  });
+
+  it("tags marked text with its item number, so the ad and the list can point at each other", () => {
+    const refs = r.fields[0].segments.filter((s) => s.refs).map((s) => [s.text, s.refs]);
+    expect(refs).toEqual([
+      ["for 60 months at 7.99% APR", [1]],
+      ["Guaranteed approval", [2]],
+      ["—", [2]],
+    ]);
   });
 });
 
@@ -39,8 +63,8 @@ describe("buildMarkers on a first version", () => {
     const r = buildMarkers(diffFields(null, fields), fields, [issue({ ruleId: "ftc_guarantee", field: "h", quote: "Guaranteed approval" })], []);
     expect(r.markers).toHaveLength(1);
     expect(r.fields[0].segments).toEqual([
-      { kind: "equal", text: "Guaranteed approval", problem: true, pin: { n: 1, tone: "problem" } },
-      { kind: "equal", text: " for everyone. Rates from 7.99% APR.", problem: false },
+      { kind: "equal", text: "Guaranteed approval", start: 0, problem: true, refs: [1], pin: { n: 1, tone: "problem" } },
+      { kind: "equal", text: " for everyone. Rates from 7.99% APR.", start: 19, problem: false },
     ]);
   });
 

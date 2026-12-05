@@ -19,14 +19,20 @@ export interface Marker<T extends Finding> {
 export interface RenderSegment {
   kind: SegmentKind;
   text: string;
+  /** Where this text starts in the field's current text. A deletion sits at the position it was removed from. */
+  start: number;
   /** Wavy underline: an open problem is about this text. */
   problem: boolean;
   pin?: { n: number; tone: MarkerTone };
+  /** Numbers of the items this text belongs to (its change, or the problem it's quoted by). */
+  refs?: number[];
+  /** The reviewer's unsaved draft: text they selected, or the words a suggested edit removes or adds. */
+  suggest?: "selected" | "removed" | "added";
 }
 
 export interface RenderField { name: string; label: string; segments: RenderSegment[] }
 
-interface Piece { kind: SegmentKind; text: string; start: number; changeId?: number; problem: boolean; pin?: { n: number; tone: MarkerTone } }
+interface Piece { kind: SegmentKind; text: string; start: number; changeId?: number; problem: boolean; pin?: { n: number; tone: MarkerTone }; refs?: number[] }
 interface Draft<T extends Finding> { fieldIdx: number; start: number; field: string | null; change: Change | null; issues: T[]; fixes: T[]; span?: [number, number] }
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
@@ -69,7 +75,7 @@ export function buildMarkers<T extends Finding>(
   // 2. Place each open issue: on a change it overlaps, at its own quote, or unplaced.
   const drafts: Draft<T>[] = [...changes.values()];
   const unplaced: T[] = [];
-  const spans: { fieldIdx: number; span: [number, number] }[] = [];
+  const spans: { fieldIdx: number; span: [number, number]; owner: Draft<T> }[] = [];
   for (const issue of open) {
     if (issue.quoteInPrevious && issue.quote) {
       const c = [...changes.values()].find((c) => (!issue.field || c.field === issue.field) && norm(c.deleted).includes(norm(issue.quote!)));
@@ -81,10 +87,11 @@ export function buildMarkers<T extends Finding>(
     const at = issue.quote && fieldIdx !== -1 ? locate(text, issue.quote) : -1;
     if (at === -1) { unplaced.push(issue); continue; }
     const span: [number, number] = [at, at + issue.quote!.length];
-    spans.push({ fieldIdx, span });
     const c = [...changes.values()].find((c) => c.fieldIdx === fieldIdx && c.hasInsert && c.start < span[1] && span[0] < c.end);
+    let owner: Draft<T> = c!;
     if (c) c.issues.push(issue);
-    else drafts.push({ fieldIdx, start: at, field: issue.field!, change: null, issues: [issue], fixes: [], span });
+    else drafts.push(owner = { fieldIdx, start: at, field: issue.field!, change: null, issues: [issue], fixes: [], span });
+    spans.push({ fieldIdx, span, owner });
   }
 
   // 3. Credit each fixed issue to the change that removed or replaced its text;
@@ -106,18 +113,26 @@ export function buildMarkers<T extends Finding>(
   for (const issue of unplaced) markers.push({ n: markers.length + 1, tone: "problem", field: issue.field ?? null, change: null, issues: [issue], fixes: [], placed: false });
   if (leftoverFixes.length) markers.push({ n: markers.length + 1, tone: "fixed", field: null, change: null, issues: [], fixes: leftoverFixes, placed: false });
 
-  // 5. Split segments at problem boundaries, then attach pins.
+  // 5. Split segments at problem boundaries, tag them with item numbers, then attach pins.
+  const numberOf = new Map(drafts.map((d, i) => [d, i + 1]));
   const fields: RenderField[] = diffs.map((d, fieldIdx) => {
-    const cuts = spans.filter((s) => s.fieldIdx === fieldIdx).map((s) => s.span);
+    const own = spans.filter((s) => s.fieldIdx === fieldIdx);
+    const cuts = own.map((s) => s.span);
+    const refsFor = (p: Piece, a: number, b: number): number[] | undefined => {
+      const ns = new Set<number>();
+      if (p.changeId !== undefined) ns.add(numberOf.get(changes.get(p.changeId)!)!);
+      if (p.kind !== "delete") for (const s of own) if (a >= s.span[0] && b <= s.span[1]) ns.add(numberOf.get(s.owner)!);
+      return ns.size ? [...ns].sort((x, y) => x - y) : undefined;
+    };
     let list: Piece[] = [];
     for (const p of pieces[fieldIdx]) {
-      if (p.kind === "delete") { list.push(p); continue; }
+      if (p.kind === "delete") { list.push({ ...p, refs: refsFor(p, p.start, p.start) }); continue; }
       const bounds = new Set([p.start, p.start + p.text.length]);
       for (const [a, b] of cuts) for (const x of [a, b]) if (x > p.start && x < p.start + p.text.length) bounds.add(x);
       const sorted = [...bounds].sort((a, b) => a - b);
       for (let i = 0; i < sorted.length - 1; i++) {
         const [a, b] = [sorted[i], sorted[i + 1]];
-        list.push({ ...p, start: a, text: p.text.slice(a - p.start, b - p.start), problem: cuts.some(([x, y]) => a >= x && b <= y) });
+        list.push({ ...p, start: a, text: p.text.slice(a - p.start, b - p.start), problem: cuts.some(([x, y]) => a >= x && b <= y), refs: refsFor(p, a, b) });
       }
     }
     // Keep marks tight: spaces at the edge of a split mark become plain text.
@@ -127,9 +142,10 @@ export function buildMarkers<T extends Finding>(
       const trail = p.text.slice(lead.length).match(/\s*$/)![0];
       const core = p.text.slice(lead.length, p.text.length - trail.length);
       const out: Piece[] = [];
-      if (lead) out.push({ kind: "equal", text: lead, start: p.start, problem: p.problem });
+      const edgeRefs = p.problem ? p.refs : undefined;
+      if (lead) out.push({ kind: "equal", text: lead, start: p.start, problem: p.problem, refs: edgeRefs });
       if (core) out.push({ ...p, text: core, start: p.start + lead.length });
-      if (trail) out.push({ kind: "equal", text: trail, start: p.start + lead.length + core.length, problem: p.problem });
+      if (trail) out.push({ kind: "equal", text: trail, start: p.start + lead.length + core.length, problem: p.problem, refs: edgeRefs });
       return out;
     });
     for (const m of markers.filter((m) => m.placed)) {
@@ -143,7 +159,7 @@ export function buildMarkers<T extends Finding>(
     const merged: Piece[] = [];
     for (const p of list) {
       const last = merged.at(-1);
-      if (last && !last.pin && last.kind === p.kind && last.problem === p.problem && last.changeId === p.changeId) {
+      if (last && !last.pin && last.kind === p.kind && last.problem === p.problem && last.changeId === p.changeId && String(last.refs) === String(p.refs)) {
         last.text += p.text;
         last.pin = p.pin;
       } else merged.push({ ...p });
@@ -151,7 +167,7 @@ export function buildMarkers<T extends Finding>(
     return {
       name: d.name,
       label: d.label,
-      segments: merged.map(({ kind, text, problem, pin }) => (pin ? { kind, text, problem, pin } : { kind, text, problem })),
+      segments: merged.map(({ kind, text, start, problem, pin, refs }) => ({ kind, text, start, problem, ...(refs ? { refs } : {}), ...(pin ? { pin } : {}) })),
     };
   });
 

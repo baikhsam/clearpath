@@ -6,6 +6,7 @@ import { after } from "next/server";
 import * as repo from "@/lib/server/repo";
 import { REVIEWER, SUBMITTERS } from "@/lib/server/seed-data";
 import type { AddIssueState } from "@/components/add-issue-form";
+import type { AddIssueAtInput } from "@/components/annotatable-ad";
 import { CHANNEL_FIELDS, type AdField, type Channel, type Product } from "@/lib/domain/types";
 
 const MAX_FIELD = 4000;
@@ -54,6 +55,26 @@ export async function addIssue(adId: number, prev: AddIssueState, form: FormData
   }
   refresh();
   return { n };
+}
+
+/** Adds an issue on text the reviewer selected in the ad. */
+export async function addIssueAt(adId: number, input: AddIssueAtInput): Promise<{ error?: string }> {
+  const severity = SEVERITIES.find((s) => s === input.severity);
+  if (!severity) return { error: "Pick a severity." };
+  try {
+    await repo.addReviewerIssue(adId, {
+      reviewer: REVIEWER, severity,
+      title: String(input.title ?? "").slice(0, 80),
+      quote: String(input.quote ?? ""),
+      at: { field: String(input.field), start: Number(input.start), end: Number(input.end) },
+      explanation: String(input.explanation ?? "").slice(0, 600),
+      replacement: input.replacement === undefined ? undefined : String(input.replacement).slice(0, 600),
+    });
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Couldn't add the issue." };
+  }
+  refresh();
+  return {};
 }
 
 export async function dismissIssue(issueId: number, form: FormData) {

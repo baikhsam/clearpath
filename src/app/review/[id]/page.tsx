@@ -11,13 +11,15 @@ import { AdPreview, type PreviewField } from "@/components/ad-preview";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Pin, Redline, RedlineKey } from "@/components/redline";
 import { AddIssueForm } from "@/components/add-issue-form";
-import { addIssue, approve, dismissIssue, restoreIssue, retryCheck, sendBack } from "@/app/actions";
-import { buildMarkers, type Marker } from "@/lib/domain/markers";
+import { AnnotatableAd } from "@/components/annotatable-ad";
+import { MarkerLinks } from "@/components/marker-links";
+import { addIssue, addIssueAt, approve, dismissIssue, restoreIssue, retryCheck, sendBack } from "@/app/actions";
+import { buildMarkers, type Marker, type RenderField } from "@/lib/domain/markers";
 import { previewOnceFixed } from "@/lib/domain/fixes";
 import { diffFields } from "@/lib/domain/diff";
 import { contentHash } from "@/lib/domain/hash";
 import { RULES } from "@/lib/domain/rules";
-import { CHANNEL_LABEL, PRODUCT_LABEL, type AdField } from "@/lib/domain/types";
+import { CHANNEL_LABEL, PRODUCT_LABEL } from "@/lib/domain/types";
 import { getReview, type Issue, type Review } from "@/lib/server/repo";
 import { ago, dateTime, plural, shortDate } from "@/lib/format";
 import { eventText } from "@/lib/events";
@@ -51,16 +53,15 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
   const firstName = r.ad.submitterName.split(" ")[0];
   const onceFixed = !checking && r.ad.status === "in_review" ? previewOnceFixed({ product: r.ad.product, fields: r.version.fields }, open) : null;
 
-  const fieldsFor = (v: View): PreviewField[] => {
-    if (v === "marked") return built.fields.map((f) => ({ name: f.name, label: f.label, node: <Redline segments={f.segments} />, empty: f.segments.length === 0 }));
-    const src: AdField[] = v === "before" ? r.base!.fields : r.version.fields;
-    return src.map((f) => ({ name: f.name, label: f.label, node: f.text, empty: !f.text }));
-  };
+  const before: PreviewField[] = (r.base?.fields ?? []).map((f) => ({ name: f.name, label: f.label, node: f.text, empty: !f.text }));
   const segs = built.fields.flatMap((f) => f.segments);
+  const canAnnotate = r.ad.status === "in_review" && !checking;
+  const plain: RenderField[] = r.version.fields.map((f) => ({ name: f.name, label: f.label, segments: f.text ? [{ kind: "equal", text: f.text, start: 0, problem: false }] : [] }));
 
   return (
     <>
       <AutoRefresh active={checking} />
+      <MarkerLinks />
       <div className="head">
         <div>
           <h1>{r.ad.title}</h1>
@@ -117,7 +118,10 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
             </nav>
           </div>
           <div className="panel-b">
-            <AdPreview channel={r.ad.channel} fields={fieldsFor(view)} />
+            {view === "before"
+              ? <AdPreview channel={r.ad.channel} fields={before} />
+              : <AnnotatableAd channel={r.ad.channel} fields={view === "marked" ? built.fields : plain} text={r.version.fields} canAnnotate={canAnnotate} action={addIssueAt.bind(null, r.ad.id)} />}
+            {canAnnotate && view !== "before" && <p className="annot-hint">Select text in the ad to flag an issue or suggest an edit.</p>}
             {view === "marked" && (
               <RedlineKey added={segs.some((s) => s.kind === "insert")} removed={segs.some((s) => s.kind === "delete")} problem={segs.some((s) => s.problem)} />
             )}
@@ -270,7 +274,7 @@ function changeText(m: Marker<Issue>): string {
 function MarkerItem({ m, r, canAct }: { m: Marker<Issue>; r: Review; canAct: boolean }) {
   const stillOpen = new Set(r.carried.stillOpen.map((i) => i.id));
   return (
-    <div className="item" id={`item-${m.n}`}>
+    <div className="item" id={`item-${m.n}`} data-item={m.n}>
       <Pin n={m.n} tone={m.tone} />
       <div>
         {m.change && m.issues.length === 0 && (

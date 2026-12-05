@@ -3,6 +3,7 @@ import { carryIssues, summarize, type Carried, type Summary } from "@/lib/domain
 import { diffFields, listChanges, similarity, type Change, type FieldDiff } from "@/lib/domain/diff";
 import { contentHash } from "@/lib/domain/hash";
 import { previewOnceFixed } from "@/lib/domain/fixes";
+import { anchorIssue, findFixConflict } from "@/lib/domain/annotate";
 import { findQuote } from "@/lib/domain/quotes";
 import { throughput, type Metrics } from "@/lib/domain/metrics";
 import type { AdField, Channel, Finding, IssueSource, Product, Severity } from "@/lib/domain/types";
@@ -371,6 +372,8 @@ export interface ReviewerIssueInput {
   reviewer: string; title: string; quote: string; explanation: string; severity: Severity;
   /** Exact text to put in place of the quote ("" removes it). Omit when there's no single right rewrite. */
   replacement?: string;
+  /** Where the reviewer selected the quote in the latest version. Without it, the quote is searched for. */
+  at?: { field: string; start: number; end: number };
 }
 
 /** An issue the reviewer raises, tied to exact text in the ad like the automated ones. */
@@ -381,13 +384,29 @@ export async function addReviewerIssue(adId: number, input: ReviewerIssueInput):
   const explanation = input.explanation.trim();
   if (!title || !explanation) throw new Error("Give the issue a title and say what's wrong.");
   const version = await latestVersion(adId);
-  const located = findQuote(version.fields, input.quote);
-  if (!located) throw new Error("That text isn't in the ad. Copy it exactly from the ad.");
-  const replacement = input.replacement === undefined ? null : input.replacement.trim();
+  const typed = input.replacement === undefined ? undefined : input.replacement.trim();
+  let located: { field: string; quote: string; replacement?: string };
+  if (input.at) {
+    const { field, start, end } = input.at;
+    const text = version.fields.find((f) => f.name === field)?.text;
+    if (text === undefined || start < 0 || end <= start || text.slice(start, end) !== input.quote) {
+      throw new Error("The ad has changed since you selected this text. Reload and select it again.");
+    }
+    located = anchorIssue(version.fields, input.at, typed);
+  } else {
+    const found = findQuote(version.fields, input.quote);
+    if (!found) throw new Error("That text isn't in the ad. Copy it exactly from the ad.");
+    located = { field: found.field, quote: found.text, replacement: typed };
+  }
+  if (located.replacement !== undefined) {
+    const conflict = findFixConflict(version.fields, await loadCurrentIssues(version.id, { status: "open" }), located);
+    if (conflict) throw new Error(`That text already has a suggested fix (“${conflict.title}”). Dismiss it first, or raise this without a fix.`);
+  }
+  const replacement = located.replacement === undefined ? null : located.replacement;
   const row = must(await db().from("issues").insert({
     version_id: version.id, check_id: null, rule_id: "reviewer", source: "reviewer", severity: input.severity, title, explanation,
-    field: located.field, quote: located.text, citation: input.reviewer, replacement,
-    suggestion: replacement === null ? null : replacement ? `Replace it with “${replacement}”.` : "Remove it.",
+    field: located.field, quote: located.quote, citation: input.reviewer, replacement,
+    suggestion: replacement === null ? null : replacement ? `Replace “${located.quote}” with “${replacement}”.` : "Remove it.",
     created_at: ts(),
   }).select("id").single(), "add issue") as { id: number };
   await addEvent({ adId, versionId: version.id, actorName: input.reviewer, actorRole: "reviewer", type: "issue_added", payload: { issueId: row.id, title } });

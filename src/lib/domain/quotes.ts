@@ -38,6 +38,18 @@ export function findQuote(fields: AdField[], quote: string): { field: string; te
   return null;
 }
 
+/** How many times a quote appears in the whole ad, matched the same way as findQuote. */
+export function countQuote(fields: AdField[], quote: string): number {
+  const q = normalize(quote.trim()).norm.trim();
+  if (!q) return 0;
+  let n = 0;
+  for (const f of fields) {
+    const { norm } = normalize(f.text);
+    for (let at = norm.indexOf(q); at !== -1; at = norm.indexOf(q, at + 1)) n++;
+  }
+  return n;
+}
+
 export const quotesMatch = (a?: string, b?: string) => {
   if (!a || !b) return false;
   const x = normalize(a).norm.trim();

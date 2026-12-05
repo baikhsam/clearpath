@@ -13,13 +13,13 @@ export interface AddIssueState {
   n?: number;
 }
 
-/** Lets the reviewer raise something the checks missed, tied to exact text in the ad. */
+/** Raises an issue by typing the text instead of selecting it in the ad: for keyboard and screen-reader users. */
 export function AddIssueForm({ action }: { action: (prev: AddIssueState, form: FormData) => Promise<AddIssueState> }) {
   const [state, formAction, pending] = useActionState(action, {});
   const v = state.values ?? {};
   return (
     <details className="checked addissue" open={Boolean(state.error)}>
-      <summary>Add an issue the checks missed</summary>
+      <summary>Add an issue by typing the text</summary>
       <form key={state.n ?? 0} action={formAction} className="addissue-f">
         <div>
           <label className="flabel" htmlFor="ai-quote">Text in the ad</label>

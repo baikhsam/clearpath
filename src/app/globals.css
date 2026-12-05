@@ -75,6 +75,11 @@
   --delete-bg: #FEE2E2;
   --delete-ink: #B91C1C;
   --problem-line: #DC2626;
+  /* The reviewer's own suggestions, kept apart from the submitter's changes */
+  --suggest-bg: #DBEAFE;
+  --suggest-ink: #1D4ED8;
+  /* An item and its text, while either one is hovered */
+  --linked-bg: #FEF9C3;
   --turn-bg: #FEF3C7;
   --turn-ink: #854D0E;
   --brand: #0F2D52;
@@ -162,6 +167,30 @@
   mark.prob { background: transparent; color: inherit; text-decoration: underline wavy var(--problem-line); text-decoration-thickness: 2px; text-underline-offset: 0.22em; text-decoration-skip-ink: none; }
   .pin { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--foreground); color: var(--card); font: 600 11px/1 var(--font-geist-sans); vertical-align: super; margin-left: 2px; letter-spacing: 0; text-decoration: none; flex: none; }
   .pin.pin-problem { background: var(--delete-ink); }
+  /* Selecting text in the ad to flag it or suggest an edit */
+  .annot { position: relative; }
+  .annot-hint { margin-top: 12px; font-size: 13px; color: var(--subtle-foreground); }
+  .sg { border-radius: 3px; }
+  .sg-selected { background: var(--suggest-bg); box-shadow: 0 0 0 1px var(--suggest-ink); }
+  .sg-removed { color: var(--suggest-ink); text-decoration: line-through; text-decoration-thickness: 2px; }
+  .sg-added { background: var(--suggest-bg); color: var(--suggest-ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.18em; padding: 0 2px; }
+  .annot-tool { position: absolute; z-index: 20; transform: translateX(-50%); display: flex; gap: 2px; padding: 4px; border-radius: 8px; background: var(--foreground); box-shadow: 0 4px 16px rgb(0 0 0 / 0.18); white-space: nowrap; }
+  .annot-tool button { height: 30px; padding: 0 10px; border-radius: 5px; font-size: 13px; font-weight: 500; color: var(--card); }
+  .annot-tool button:hover, .annot-tool button:focus-visible { background: rgb(255 255 255 / 0.16); outline: none; }
+  .annot-card { position: absolute; z-index: 20; width: 340px; max-width: 100%; display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); box-shadow: 0 8px 28px rgb(0 0 0 / 0.14); font-size: 14px; }
+  .annot-h { display: grid; gap: 2px; }
+  .annot-h .subtle { font-size: 13px; overflow-wrap: anywhere; }
+  .annot-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .annot-modes { margin-left: auto; display: flex; gap: 8px; }
+  .annot-modes button { font-size: 12px; color: var(--muted-foreground); text-decoration: underline; text-underline-offset: 2px; }
+  .annot-err { font-size: 13px; color: var(--delete-ink); font-weight: 500; }
+  [data-refs] { cursor: pointer; }
+  [data-annotating] [data-refs] { cursor: auto; }
+  [data-refs].is-linked { background: var(--linked-bg); border-radius: 3px; }
+  .item.is-linked { background: var(--linked-bg); box-shadow: -12px 0 0 var(--linked-bg), 12px 0 0 var(--linked-bg); }
+  .item.flash, .item:target { animation: flash 1.2s ease-out; }
+  @keyframes flash { from { background: var(--suggest-bg); } to { background: transparent; } }
+  @media (prefers-reduced-motion: reduce) { .item.flash, .item:target { animation: none; } }
   .pin.pin-fixed { background: var(--card); color: var(--insert-line); box-shadow: inset 0 0 0 2px var(--insert-line); }
   .key { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px; font-size: 12px; color: var(--muted-foreground); }
 
