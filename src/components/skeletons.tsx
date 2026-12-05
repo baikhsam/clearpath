@@ -107,12 +107,15 @@ export function FormSkeleton() {
     <Loading label="Loading the form…">
       <Bar w={60} />
       <Head />
-      <section className="panel" style={{ marginTop: 24, maxWidth: 760 }}>
-        <div className="panel-b sk-col" style={{ gap: 12 }}>
-          {[36, 36, 64, 64].map((h, i) => <div key={i} className="sk-col"><Bar w={120} /><Bar w="100%" h={h} /></div>)}
-          <Bar w={150} h={40} />
-        </div>
-      </section>
+      <div className="compose">
+        <section className="panel">
+          <div className="panel-b sk-col" style={{ gap: 12 }}>
+            {[36, 36, 64, 64].map((h, i) => <div key={i} className="sk-col"><Bar w={120} /><Bar w="100%" h={h} /></div>)}
+            <Bar w={150} h={40} />
+          </div>
+        </section>
+        <AdPanel />
+      </div>
     </Loading>
   );
 }
