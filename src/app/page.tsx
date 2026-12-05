@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
 import { BADGE } from "@/components/badges";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { Flash } from "@/components/flash";
 import { getQueue, type QueueItem } from "@/lib/server/repo";
 import { CHANNEL_LABEL, PRODUCT_LABEL } from "@/lib/domain/types";
 import { plural, waited } from "@/lib/format";
@@ -42,9 +43,13 @@ async function Queue({ searchParams }: { searchParams: PageProps<"/">["searchPar
     .filter((q) => q.status === tab.status)
     .sort((a, b) => (tab.id === "approved" ? Date.parse(b.since) - Date.parse(a.since) : Date.parse(a.since) - Date.parse(b.since)));
 
+  const sent = all.find((q) => String(q.id) === sp.sent && q.status === "sent_back");
+
   return (
     <>
       <AutoRefresh active={rows.some((r) => r.checking)} />
+      {sent && <Flash id={`sent-${sent.id}`} param="sent" message={`Sent “${sent.title}” back to ${sent.submitterKind === "affiliate" ? sent.submitterOrg : sent.submitterName}.`} link={{ label: "View", href: "/?tab=waiting" }} />}
+      {sp.reset === "1" && <Flash id="reset" param="reset" message="Demo data reset. Everything is back to the start." />}
       <div className="qtools">
         <nav className="seg" aria-label="Queue views">
           {TABS.map((t) => (

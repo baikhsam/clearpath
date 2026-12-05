@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 import { AppBar } from "@/components/app-bar";
+import { Toaster } from "@/components/ui/sonner";
 import { REVIEWER, SUBMITTERS } from "@/lib/server/seed-data";
 import "./globals.css";
 
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <AppBar reviewer={REVIEWER} submitters={SUBMITTERS} />
         </Suspense>
         {children}
+        <Toaster position="bottom-right" theme="light" />
       </body>
     </html>
   );
