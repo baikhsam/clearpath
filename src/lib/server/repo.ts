@@ -7,6 +7,7 @@ import { anchorIssue, findFixConflict } from "@/lib/domain/annotate";
 import { findQuote } from "@/lib/domain/quotes";
 import { throughput, type Metrics } from "@/lib/domain/metrics";
 import type { AdField, Channel, Finding, IssueSource, Product, Severity } from "@/lib/domain/types";
+import { isProblem } from "@/lib/domain/types";
 import { liveAi, runChecks, type AiChecker } from "./checks";
 import { db } from "./db";
 
@@ -141,7 +142,7 @@ function buildReview(s: Snapshot, adId: number, versionNumber?: number): Review 
   const carried = carryIssues(earlier, open);
   const diffs = diffFields(base?.fields ?? null, version.fields);
   const summary = summarize(
-    { fixed: carried.fixed.length, stillOpen: carried.stillOpen.length, added: carried.added.length },
+    { fixed: carried.fixed.filter(isProblem).length, stillOpen: carried.stillOpen.filter(isProblem).length, added: carried.added.filter(isProblem).length },
     base?.kind === "previous" ? base.number : null,
   );
   const a = s.approvals.filter((x) => x.adId === adId).at(-1);
@@ -181,14 +182,14 @@ export async function getQueue(): Promise<QueueItem[]> {
       status: ad.status, versionNumber: r.version.number, submittedAt: r.version.submittedAt,
       checking: r.check?.status === "running" || (!r.check && ad.status === "in_review"),
       checkFailed: r.check?.status === "failed",
-      problems: r.issues.filter((i) => i.reviewStatus === "open").length,
-      fixed: r.carried.fixed.length, added: r.carried.added.length, stillOpen: r.carried.stillOpen.length,
+      problems: r.issues.filter((i) => i.reviewStatus === "open" && isProblem(i)).length,
+      fixed: r.carried.fixed.filter(isProblem).length, added: r.carried.added.filter(isProblem).length, stillOpen: r.carried.stillOpen.filter(isProblem).length,
       baseKind: r.base?.kind ?? null, changeCount: r.changes.length,
       since: ad.status === "approved" ? r.approval?.createdAt ?? r.version.submittedAt
         : ad.status === "sent_back" ? r.events.filter((e) => e.type === "sent_back").at(-1)?.createdAt ?? r.version.submittedAt
         : r.version.submittedAt,
       approval: r.approval ? { kind: r.approval.kind, approvedBy: r.approval.approvedBy } : null,
-      sentBackIssues: r.issues.filter((i) => i.reviewStatus === "open").length,
+      sentBackIssues: r.issues.filter((i) => i.reviewStatus === "open" && isProblem(i)).length,
     };
   });
 }

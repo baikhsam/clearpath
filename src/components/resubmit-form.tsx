@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Pin } from "@/components/redline";
 import { applyFixes } from "@/lib/domain/fixes";
-import type { AdField, Finding } from "@/lib/domain/types";
+import { isProblem, type AdField, type Finding } from "@/lib/domain/types";
 
 export interface FeedbackIssue extends Finding { id: number }
 
@@ -28,7 +28,7 @@ export function ResubmitForm({ action, fields, issues, nextVersion, rows }: {
     if (i.quoteInPrevious) return !(i.quote && text.includes(i.quote));
     return i.quote ? text.toLowerCase().includes(i.quote.toLowerCase()) : true;
   };
-  const stillOpen = issues.filter(isOpen).length;
+  const stillOpen = issues.filter((i) => isProblem(i) && isOpen(i)).length;
 
   const apply = (i: FeedbackIssue) => {
     const before = Object.fromEntries(current.map((f) => [f.name, f.text]));

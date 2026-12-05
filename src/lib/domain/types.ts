@@ -3,6 +3,9 @@ export type Channel = "display_banner" | "email" | "search_ad" | "social_post" |
 export type Severity = "must_fix" | "should_fix" | "note";
 export type IssueSource = "rule" | "ai" | "reviewer";
 
+/** Notes are advice, so counts of problems to fix leave them out. They're still shown and sent. */
+export const isProblem = (f: { severity: Severity }) => f.severity !== "note";
+
 /** One named part of an ad, e.g. a headline or fine print. Order matters. */
 export interface AdField {
   name: string;

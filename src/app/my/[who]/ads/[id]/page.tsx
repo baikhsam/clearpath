@@ -8,7 +8,8 @@ import { ResubmitForm, type FeedbackIssue } from "@/components/resubmit-form";
 import { resubmit } from "@/app/actions";
 import { getReview, type Review } from "@/lib/server/repo";
 import { SUBMITTERS } from "@/lib/server/seed-data";
-import { CHANNEL_FIELDS, CHANNEL_LABEL, PRODUCT_LABEL } from "@/lib/domain/types";
+import { CHANNEL_FIELDS, CHANNEL_LABEL, PRODUCT_LABEL, isProblem } from "@/lib/domain/types";
+import { sentBackText } from "@/lib/domain/wording";
 import { ago, dateTime } from "@/lib/format";
 import { AutoRefresh } from "@/components/auto-refresh";
 
@@ -50,7 +51,7 @@ async function MyAd({ params }: { params: PageProps<"/my/[who]/ads/[id]">["param
         <div>
           <h1>{r.ad.title}</h1>
           <div className="meta">
-            <MyStatus q={{ status: r.ad.status, sentBackIssues: issues.length, approval: null }} />
+            <MyStatus q={{ status: r.ad.status, sentBackIssues: issues.filter(isProblem).length, approval: null }} />
             <span>{PRODUCT_LABEL[r.ad.product]} · {CHANNEL_LABEL[r.ad.channel]}</span>
             <span className="dot">Version {r.version.number}</span>
           </div>
@@ -63,7 +64,7 @@ async function MyAd({ params }: { params: PageProps<"/my/[who]/ads/[id]">["param
             <div className="callout">
               <div>
                 <div><b>{sentBack.actorName}</b> <span className="muted">· Compliance · {ago(sentBack.createdAt)}</span></div>
-                <div>{note || `Sent back with ${issues.length} ${issues.length === 1 ? "thing" : "things"} to fix.`}</div>
+                <div>{note || sentBackText(issues)}</div>
                 {Boolean(sentBack.payload.approveOnceFixed) && (
                   <div style={{ marginTop: 8, color: "var(--insert-line)", fontWeight: 500 }}>
                     {sentBack.actorName.split(" ")[0]} approved this in advance. Apply every suggestion as is, change nothing else, and it&apos;s approved as soon as you resubmit.

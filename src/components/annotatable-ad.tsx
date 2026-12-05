@@ -24,6 +24,8 @@ type Box = { top: number; bottom: number; left: number; right: number };
 const CARD_WIDTH = 340;
 const TOOL_WIDTH = 320;
 const DEFAULT_TITLE: Record<Mode, string> = { flag: "", edit: "Suggested wording", remove: "Suggested removal" };
+/** A flagged problem blocks approval by default. A suggested edit or removal is a recommendation until the reviewer says otherwise. */
+const DEFAULT_SEVERITY: Record<Mode, Severity> = { flag: "must_fix", edit: "should_fix", remove: "should_fix" };
 
 /**
  * The ad, where the reviewer can select text to flag an issue or suggest an edit, like comments and
@@ -128,7 +130,7 @@ function Toolbar({ box, width, onPick }: { box: Box; width: number; onPick: (m: 
 function DraftCard({ draft, box, setDraft, action }: { draft: Draft; box: Box; setDraft: (d: Draft | null) => void; action: AddIssueAt }) {
   const [title, setTitle] = useState(DEFAULT_TITLE[draft.mode]);
   const [explanation, setExplanation] = useState("");
-  const [severity, setSeverity] = useState<Severity>("must_fix");
+  const [severity, setSeverity] = useState<Severity>(DEFAULT_SEVERITY[draft.mode]);
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
   const card = useRef<HTMLFormElement>(null);
@@ -153,6 +155,7 @@ function DraftCard({ draft, box, setDraft, action }: { draft: Draft; box: Box; s
 
   const setMode = (mode: Mode) => {
     if (title === DEFAULT_TITLE[draft.mode]) setTitle(DEFAULT_TITLE[mode]);
+    if (severity === DEFAULT_SEVERITY[draft.mode]) setSeverity(DEFAULT_SEVERITY[mode]);
     setDraft({ ...draft, mode, replacement: mode === "edit" ? draft.range.quote : "" });
   };
 
