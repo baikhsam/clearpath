@@ -4,7 +4,6 @@ import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { BADGE } from "@/components/badges";
 import { AdPreview, type PreviewField } from "@/components/ad-preview";
@@ -15,6 +14,9 @@ import { AnnotatableAd } from "@/components/annotatable-ad";
 import { MarkerLinks } from "@/components/marker-links";
 import { ReviewSkeleton } from "@/components/skeletons";
 import { DecisionButton, DecisionProbe, DecisionProvider, SubmitButton } from "@/components/pending";
+import { DismissForm } from "@/components/dismiss-form";
+import { StickyIfFits } from "@/components/sticky-if-fits";
+import { Check, Flag } from "lucide-react";
 import { addIssue, addIssueAt, approve, dismissIssue, restoreIssue, retryCheck, sendBack } from "@/app/actions";
 import { buildMarkers, type Marker, type RenderField } from "@/lib/domain/markers";
 import { previewOnceFixed } from "@/lib/domain/fixes";
@@ -76,37 +78,13 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
             <span className="dot">Version {r.version.number}, {r.version.number > 1 ? "resubmitted" : "submitted"} {ago(r.version.submittedAt)}</span>
           </div>
         </div>
-        {r.ad.status === "in_review" && (
-          <div className="actions">
-            {checking ? (
-              <>
-                <div className="row">
-                  <Button variant="outline" size="lg" disabled>Approve</Button>
-                  <DecisionButton size="lg" intent="send_back" action={sendBackAction} pendingText="Sending back…">Send back</DecisionButton>
-                </div>
-                <div className="reason">Approve turns on when the check finishes.</div>
-              </>
-            ) : open.length ? (
-              <>
-                <div className="row">
-                  <DecisionButton variant="outline" size="lg" disabled={mustFix > 0} intent="approve" action={approveAction} pendingText="Approving…">Approve</DecisionButton>
-                  <DecisionButton size="lg" intent="send_back" action={sendBackAction} pendingText="Sending back…">Send back with {plural(open.length, "issue")}</DecisionButton>
-                </div>
-                {mustFix > 0 && <div className="reason">Approve is off while {plural(mustFix, "must-fix issue")} {mustFix === 1 ? "is" : "are"} open.</div>}
-              </>
-            ) : (
-              <div className="row">
-                <DecisionButton variant="outline" size="lg" intent="send_back" action={sendBackAction} pendingText="Sending back…">Send back</DecisionButton>
-                <DecisionButton size="lg" intent="approve" action={approveAction} pendingText="Approving…">Approve version {r.version.number}</DecisionButton>
-              </div>
-            )}
-          </div>
-        )}
+        {r.ad.status === "in_review" && <Decision r={r} checking={checking} open={open.length} mustFix={mustFix} approve={approveAction} sendBack={sendBackAction} />}
       </div>
 
       <Outcome r={r} />
 
       <div className="grid2">
+        <StickyIfFits className="ad-col">
         <section className="panel" aria-label="The ad">
           <div className="panel-h">
             <div className="compare">
@@ -131,6 +109,7 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
             )}
           </div>
         </section>
+        </StickyIfFits>
 
         <section className="panel" aria-label="Review">
           <div className="panel-b">
@@ -181,11 +160,15 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
             {!checking && r.check && (
               <details className="checked" style={{ marginTop: dismissed.length ? 12 : 0 }}>
                 <summary>{RULES.length} rules checked{r.check.model ? ` · AI checks by ${r.check.model}` : ""}</summary>
-                <ul>
-                  {RULES.map((rule) => {
-                    const hit = r.issues.some((i) => i.ruleId === rule.id && i.reviewStatus === "open");
-                    return <li key={rule.id}>{hit ? "Flagged" : "OK"} · {rule.title} <span className="subtle">({rule.checkedBy === "rule" ? "rule check" : "AI judgment"} · {rule.citation})</span></li>;
-                  })}
+                <ul className="rules">
+                  {RULES.map((rule) => ({ rule, hit: r.issues.some((i) => i.ruleId === rule.id && i.reviewStatus === "open") }))
+                    .sort((a, b) => Number(b.hit) - Number(a.hit))
+                    .map(({ rule, hit }) => (
+                      <li key={rule.id} className={hit ? "hit" : undefined}>
+                        {hit ? <Flag aria-hidden="true" /> : <Check aria-hidden="true" />}
+                        <span><span className="sr-only">{hit ? "Flagged: " : "Passed: "}</span>{rule.title} <span className="subtle">({rule.checkedBy === "rule" ? "rule check" : "AI judgment"} · {rule.citation})</span></span>
+                      </li>
+                    ))}
                 </ul>
               </details>
             )}
@@ -196,6 +179,9 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
                 <label className="flabel" htmlFor="note">Note to {firstName} <span className="subtle">(optional)</span></label>
                 <Textarea id="note" name="note" rows={3} placeholder="Add context for the issues above…" className="border-[var(--input)] bg-card" />
                 {onceFixed && <OnceFixed r={r} preview={onceFixed} firstName={firstName} />}
+                <div className="decision-foot">
+                  <Decision r={r} checking={checking} open={open.length} mustFix={mustFix} approve={approveAction} sendBack={sendBackAction} />
+                </div>
               </form>
             )}
           </div>
@@ -233,6 +219,39 @@ function OnceFixed({ r, preview, firstName }: { r: Review; preview: NonNullable<
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Approve and Send back, shown at the top of the page and again under the note. */
+function Decision({ r, checking, open, mustFix, approve, sendBack }: {
+  r: Review; checking: boolean; open: number; mustFix: number;
+  approve: (form: FormData) => Promise<void>; sendBack: (form: FormData) => Promise<void>;
+}) {
+  return (
+    <div className="actions">
+      {checking ? (
+        <>
+          <div className="row">
+            <Button variant="outline" size="lg" disabled>Approve</Button>
+            <DecisionButton size="lg" intent="send_back" action={sendBack} pendingText="Sending back…">Send back</DecisionButton>
+          </div>
+          <div className="reason">Approve turns on when the check finishes.</div>
+        </>
+      ) : open ? (
+        <>
+          <div className="row">
+            <DecisionButton variant="outline" size="lg" disabled={mustFix > 0} intent="approve" action={approve} pendingText="Approving…">Approve</DecisionButton>
+            <DecisionButton size="lg" intent="send_back" action={sendBack} pendingText="Sending back…">Send back with {plural(open, "issue")}</DecisionButton>
+          </div>
+          {mustFix > 0 && <div className="reason">Approve is off while {plural(mustFix, "must-fix issue")} {mustFix === 1 ? "is" : "are"} open.</div>}
+        </>
+      ) : (
+        <div className="row">
+          <DecisionButton variant="outline" size="lg" intent="send_back" action={sendBack} pendingText="Sending back…">Send back</DecisionButton>
+          <DecisionButton size="lg" intent="approve" action={approve} pendingText="Approving…">Approve version {r.version.number}</DecisionButton>
+        </div>
+      )}
     </div>
   );
 }
@@ -302,13 +321,7 @@ function MarkerItem({ m, r, canAct }: { m: Marker<Issue>; r: Review; canAct: boo
             <div className="item-t">{i.title}</div>
             <div className="muted">{i.quote && !i.explanation.includes(i.quote) && <><span className="quote">{i.quote}</span> </>}{i.explanation}</div>
             {i.suggestion && <div className="fix"><b>Suggested fix:</b> {i.suggestion}</div>}
-            {canAct && (
-              <form className="item-a dismiss" action={dismissIssue.bind(null, i.id)}>
-                <label className="sr-only" htmlFor={`why-${i.id}`}>Why dismiss “{i.title}”?</label>
-                <Input id={`why-${i.id}`} name="reason" required minLength={3} maxLength={300} placeholder="Why dismiss it? (required)" className="h-8 border-[var(--input)] bg-card text-sm" />
-                <SubmitButton variant="outline" size="sm" pendingText="Dismissing…" className="border-[var(--input)]">Dismiss</SubmitButton>
-              </form>
-            )}
+            {canAct && <DismissForm id={i.id} title={i.title} action={dismissIssue.bind(null, i.id)} />}
           </div>
         ))}
       </div>

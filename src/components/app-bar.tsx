@@ -30,12 +30,12 @@ export function AppBar({ reviewer, submitters }: { reviewer: string; submitters:
       <nav className="nav" aria-label="Main">
         {me ? (
           <>
-            <Link href={home} aria-current={path === home ? "page" : undefined}>My ads</Link>
+            <Link href={home} aria-current={path === home || path.startsWith(`${home}/ads/`) ? "page" : undefined}>My ads</Link>
             <Link href={`${home}/new`} aria-current={path === `${home}/new` ? "page" : undefined}>Submit an ad</Link>
           </>
         ) : (
           <>
-            <Link href="/" aria-current={path === "/" ? "page" : undefined}>Queue</Link>
+            <Link href="/" aria-current={path === "/" || path.startsWith("/review/") ? "page" : undefined}>Queue</Link>
             <Link href="/history" aria-current={path === "/history" ? "page" : undefined}>Activity</Link>
           </>
         )}
