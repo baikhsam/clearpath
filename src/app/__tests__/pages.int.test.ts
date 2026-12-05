@@ -92,6 +92,9 @@ describe("export and activity", () => {
     expect(status).toBe(200);
     expect(text).toContain("Activity");
     expect(text).toContain("approved it");
-    expect(text).toContain("Median time to first review");
+    expect(text).toContain("Review rounds per approved ad");
+    expect(text).toContain("AI flags dismissed");
+    // Seed: 2 approved, one of them an exact copy (FinanceFriend). The mortgage ad is still with Priya.
+    expect(text).toContain("1 exact copy, 0 approved in advance once fixed.");
   });
 });

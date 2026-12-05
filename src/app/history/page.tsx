@@ -2,7 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { getActivity } from "@/lib/server/repo";
-import { dateTime } from "@/lib/format";
+import { dateTime, plural } from "@/lib/format";
 import { eventText } from "@/lib/events";
 
 export default function HistoryPage() {
@@ -22,11 +22,13 @@ const hours = (ms: number | null) => (ms === null ? "–" : ms < 3_600_000 ? `${
 async function ActivityList() {
   await connection();
   const { events, metrics } = await getActivity();
+  const pct = (n: number, d: number) => (d ? `${Math.round((100 * n) / d)}%` : "–");
   const stats = [
-    { label: "Median time to first review", value: hours(metrics.medianFirstDecisionMs) },
-    { label: "Versions per approved ad", value: metrics.roundsPerApproval === null ? "–" : metrics.roundsPerApproval.toFixed(1) },
-    { label: "Approved without another review round", value: `${metrics.approvedWithoutRound} of ${metrics.approved}` },
-    { label: "In review now", value: String(metrics.inReview) },
+    { label: "Median time to a reviewer's first decision", value: hours(metrics.medianFirstDecisionMs), note: "From submission to sent back or approved. Automatic approvals left out." },
+    { label: "Review rounds per approved ad", value: metrics.roundsPerApproval === null ? "–" : metrics.roundsPerApproval.toFixed(1), note: "Versions per ad a reviewer approved. Exact copies left out." },
+    { label: "Approved with no extra round", value: `${metrics.exactCopies + metrics.approvedInAdvance} of ${metrics.approved}`, note: `${plural(metrics.exactCopies, "exact copy", "exact copies")}, ${metrics.approvedInAdvance} approved in advance once fixed.` },
+    { label: "AI flags dismissed", value: pct(metrics.aiDismissed, metrics.aiFlags), note: `${metrics.aiDismissed} of ${plural(metrics.aiFlags, "flag")}. Safety check: a rising share means the AI is getting noisy.` },
+    { label: "In review now", value: String(metrics.inReview), note: "" },
   ];
   return (
     <>
@@ -35,10 +37,11 @@ async function ActivityList() {
           <div key={s.label} className="panel-b">
             <div className="muted" style={{ fontSize: 13 }}>{s.label}</div>
             <div style={{ fontSize: 24, fontWeight: 600, marginTop: 4 }}>{s.value}</div>
+            {s.note && <div className="subtle" style={{ fontSize: 12, marginTop: 4 }}>{s.note}</div>}
           </div>
         ))}
       </div>
-      <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>Measured from the history below. These are the numbers that show whether reviewers are spending less time per ad.</p>
+      <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>Measured from the history below. Not measured yet: reviewer minutes per ad (needs time-on-page tracking) and problems found after approval (needs monitoring of live ads).</p>
       <section className="panel" style={{ marginTop: 16 }}>
         <div className="panel-b">
           <ol className="hist">
