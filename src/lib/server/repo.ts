@@ -2,6 +2,7 @@ import "server-only";
 import { carryIssues, summarize, type Carried, type Summary } from "@/lib/domain/carry";
 import { diffFields, listChanges, similarity, type Change, type FieldDiff } from "@/lib/domain/diff";
 import { contentHash } from "@/lib/domain/hash";
+import { applyFixes, hasExactFix } from "@/lib/domain/fixes";
 import type { AdField, Channel, Finding, IssueSource, Product, Severity } from "@/lib/domain/types";
 import { liveAi, runChecks, type AiChecker } from "./checks";
 import { db } from "./db";
@@ -234,6 +235,7 @@ export async function runChecksForVersion(versionId: number, ai: AiChecker = liv
 
 async function afterInsert(ad: Ad, version: Version, deps: Deps) {
   if (await tryExactReuse(ad, version)) return;
+  if (version.number > 1 && (await tryApprovedOnceFixed(ad, version))) return;
   const task = () => runChecksForVersion(version.id, deps.ai ?? liveAi);
   if (deps.defer) deps.defer(task);
   else await task();
@@ -275,13 +277,32 @@ export async function submitVersion(adId: number, input: { fields: AdField[]; by
   return version.number;
 }
 
-export async function sendBack(adId: number, input: { reviewer: string; note?: string }): Promise<void> {
+export async function sendBack(adId: number, input: { reviewer: string; note?: string; approveOnceFixed?: boolean }): Promise<void> {
   const ad = await loadAd(adId);
   if (ad.status !== "in_review") throw new Error("Only an ad in review can be sent back.");
   const version = await latestVersion(adId);
-  const open = must(await db().from("issues").select("id").eq("version_id", version.id).eq("review_status", "open"), "load issues") as { id: number }[];
+  const open = (must(await db().from("issues").select("*").eq("version_id", version.id).eq("review_status", "open"), "load issues") as unknown[]).map(toIssue);
+  // Approve once fixed: the reviewer approves, in advance, exactly the text the suggested fixes produce.
+  let expectedHash: string | null = null;
+  if (input.approveOnceFixed) {
+    if (!open.length || !open.every(hasExactFix)) throw new Error("Approve once fixed needs an exact fix for every open issue.");
+    expectedHash = contentHash({ product: ad.product, channel: ad.channel, fields: applyFixes(version.fields, open) });
+  }
   await setStatus(adId, "sent_back");
-  await addEvent({ adId, versionId: version.id, actorName: input.reviewer, actorRole: "reviewer", type: "sent_back", payload: { note: input.note?.trim() || null, issueIds: open.map((i) => i.id) } });
+  await addEvent({ adId, versionId: version.id, actorName: input.reviewer, actorRole: "reviewer", type: "sent_back",
+    payload: { note: input.note?.trim() || null, issueIds: open.map((i) => i.id), approveOnceFixed: expectedHash } });
+}
+
+/** If the reviewer approved "once fixed" and this version is exactly that text, record their approval. */
+async function tryApprovedOnceFixed(ad: Ad, version: Version): Promise<boolean> {
+  const rows = must(await db().from("events").select("*").eq("ad_id", ad.id).eq("type", "sent_back").order("id", { ascending: false }).limit(1), "load send back") as unknown[];
+  const ev = rows[0] ? toEvent(rows[0]) : null;
+  if (!ev || !ev.payload.approveOnceFixed || ev.payload.approveOnceFixed !== version.contentHash) return false;
+  const reason = `${ev.actorName} approved this text in advance on ${new Date(ev.createdAt).toISOString().slice(0, 10)}: the suggested fixes, applied exactly.`;
+  must(await db().from("approvals").insert({ ad_id: ad.id, version_id: version.id, content_hash: version.contentHash, kind: "approved_once_fixed", approved_by: ev.actorName, reason, created_at: ts() }), "record approval");
+  await setStatus(ad.id, "approved");
+  await addEvent({ adId: ad.id, versionId: version.id, actorName: "ClearPath Review", actorRole: "system", type: "auto_approved", payload: { reason } });
+  return true;
 }
 
 export async function dismissIssue(issueId: number, input: { reviewer: string; reason?: string }): Promise<void> {

@@ -64,6 +64,11 @@ async function MyAd({ params }: { params: PageProps<"/my/[who]/ads/[id]">["param
               <div>
                 <div><b>{sentBack.actorName}</b> <span className="muted">· Compliance · {ago(sentBack.createdAt)}</span></div>
                 <div>{note || `Sent back with ${issues.length} ${issues.length === 1 ? "thing" : "things"} to fix.`}</div>
+                {Boolean(sentBack.payload.approveOnceFixed) && (
+                  <div style={{ marginTop: 8, color: "var(--insert-line)", fontWeight: 500 }}>
+                    {sentBack.actorName.split(" ")[0]} approved this in advance. Apply every suggestion as is, change nothing else, and it&apos;s approved as soon as you resubmit.
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -76,7 +81,9 @@ async function MyAd({ params }: { params: PageProps<"/my/[who]/ads/[id]">["param
           <div className={`callout ${r.ad.status === "approved" ? "good" : ""}`}>
             <div>
               {r.ad.status === "approved"
-                ? <><b>Approved{r.approval ? ` on ${dateTime(r.approval.createdAt)}` : ""}.</b> {r.approval?.kind === "exact_reuse" ? "This is an exact copy of an approved ClearPath ad, so it was approved right away." : "It can run as shown below."} Any edit needs a new review.</>
+                ? <><b>Approved{r.approval ? ` on ${dateTime(r.approval.createdAt)}` : ""}.</b> {r.approval?.kind === "exact_reuse" ? "This is an exact copy of an approved ClearPath ad, so it was approved right away."
+                  : r.approval?.kind === "approved_once_fixed" ? `${r.approval.approvedBy} approved it in advance, and your fixes matched exactly. It can run as shown below.`
+                  : "It can run as shown below."} Any edit needs a new review.</>
                 : <><b>With compliance.</b> {checking ? "Automatic checks are running. " : ""}You&apos;ll get an email when it&apos;s reviewed. Submitted {ago(r.version.submittedAt)}.</>}
             </div>
           </div>

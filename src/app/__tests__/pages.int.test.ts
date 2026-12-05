@@ -50,6 +50,7 @@ describe("review", () => {
     const { text } = await html(`/review/${ids["Debt consolidation banner (RateHub)"]}`);
     expect(text).toContain("Changes from the approved ad");
     expect(text).toContain("<del>7.99%</del>");
+    expect(text).toContain("Approve once these fixes are applied");
   });
   it("shows a clean ad as ready to approve", async () => {
     const { text } = await html(`/review/${ids["Rewards card launch email"]}`);
@@ -69,6 +70,7 @@ describe("submitter", () => {
     const { text } = await html(`/my/priya/ads/${ids["Mortgage prequalification search ad"]}`);
     expect(text).toContain("Apply suggestion");
     expect(text).toContain("Resubmit as version 2");
+    expect(text).toContain("approved this in advance");
   });
   it("has a form to submit a new ad", async () => {
     const { status, text } = await html("/my/dana/new");

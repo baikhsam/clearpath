@@ -22,6 +22,7 @@ export async function sendBack(adId: number, form: FormData) {
   await repo.sendBack(adId, {
     reviewer: REVIEWER,
     note: String(form.get("note") ?? ""),
+    approveOnceFixed: form.get("approveOnceFixed") === "on",
   });
   redirect("/?sent=" + adId);
 }

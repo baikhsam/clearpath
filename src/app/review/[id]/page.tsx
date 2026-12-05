@@ -11,6 +11,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { Pin, Redline, RedlineKey } from "@/components/redline";
 import { approve, dismissIssue, restoreIssue, retryCheck, sendBack } from "@/app/actions";
 import { buildMarkers, type Marker } from "@/lib/domain/markers";
+import { hasExactFix } from "@/lib/domain/fixes";
 import { RULES } from "@/lib/domain/rules";
 import { CHANNEL_LABEL, PRODUCT_LABEL, type AdField } from "@/lib/domain/types";
 import { getReview, type Issue, type Review } from "@/lib/server/repo";
@@ -176,6 +177,12 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
               <form id="decision" style={{ marginTop: 16 }}>
                 <label className="flabel" htmlFor="note">Note to {firstName} <span className="subtle">(optional)</span></label>
                 <Textarea id="note" name="note" rows={3} placeholder="Add context for the issues above…" className="border-[var(--input)] bg-card" />
+                {!checking && open.length > 0 && open.every(hasExactFix) && (
+                  <label style={{ display: "flex", gap: 10, alignItems: "flex-start", marginTop: 12, fontSize: 14 }}>
+                    <input type="checkbox" name="approveOnceFixed" style={{ marginTop: 4, width: 16, height: 16 }} />
+                    <span><b>Approve once these fixes are applied</b><br /><span className="muted" style={{ fontSize: 13 }}>If {firstName} applies every suggested fix exactly and changes nothing else, it&apos;s approved without coming back to you.</span></span>
+                  </label>
+                )}
               </form>
             )}
           </div>

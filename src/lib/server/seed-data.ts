@@ -20,7 +20,7 @@ const DEBT_BANNER = banner(
 export type SeedStep =
   | { kind: "create"; key: string; hoursAgo: number; title: string; product: Product; channel: Channel;
       submitterName: string; submitterOrg: string; submitterKind: "marketing" | "affiliate"; sourceKey?: string; fields: Fields; note?: string }
-  | { kind: "sendBack"; key: string; hoursAgo: number; note?: string }
+  | { kind: "sendBack"; key: string; hoursAgo: number; note?: string; approveOnceFixed?: boolean }
   | { kind: "resubmit"; key: string; hoursAgo: number; fields: Fields; by: string; note?: string }
   | { kind: "approve"; key: string; hoursAgo: number };
 
@@ -45,7 +45,7 @@ export const SEED: SeedStep[] = [
       { name: "headline", label: "Headline", text: "Get Prequalified in Minutes | ClearPath Mortgage" },
       { name: "description", label: "Description", text: "Your rate is locked and your loan is approved. See how much home you can afford today." },
     ] },
-  { kind: "sendBack", key: "mortgage", hoursAgo: 26 },
+  { kind: "sendBack", key: "mortgage", hoursAgo: 26, approveOnceFixed: true, note: "One fix and this is good to go. I've approved it once the suggestion is applied." },
 
   // Affiliate copies of the approved banner: one exact, one with a changed APR.
   { kind: "create", key: "ff", hoursAgo: 20, title: "Debt consolidation banner (FinanceFriend)", product: "personal_loan", channel: "display_banner",

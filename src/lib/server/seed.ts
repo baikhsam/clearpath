@@ -29,7 +29,7 @@ export async function seedDemo(): Promise<void> {
           ));
           break;
         }
-        case "sendBack": await repo.sendBack(id!, { reviewer: REVIEWER, note: step.note }); break;
+        case "sendBack": await repo.sendBack(id!, { reviewer: REVIEWER, note: step.note, approveOnceFixed: step.approveOnceFixed }); break;
         case "resubmit": await repo.submitVersion(id!, { fields: step.fields, by: step.by, note: step.note }, { ai: recordedAi }); break;
         case "approve": await repo.approve(id!, { reviewer: REVIEWER }); break;
       }
