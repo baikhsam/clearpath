@@ -201,8 +201,15 @@ async function addEvent(e: { adId: number; versionId?: number | null; actorName:
   must(await db().from("events").insert({ ad_id: e.adId, version_id: e.versionId ?? null, actor_name: e.actorName, actor_role: e.actorRole, type: e.type, payload: e.payload ?? {}, created_at: ts() }), "record event");
 }
 
-async function setStatus(adId: number, status: AdStatus) {
-  must(await db().from("ads").update({ status, updated_at: ts() }).eq("id", adId), "update ad");
+/**
+ * Moves an ad from one status to the next in a single conditional update, so two people acting
+ * at once can't both decide: the second finds the status already changed and is refused.
+ * It runs before the approval or history rows are written. Those writes aren't in one transaction,
+ * so a failure between them can leave a status without its row; at demo scale that's accepted.
+ */
+async function moveStatus(adId: number, from: AdStatus, to: AdStatus) {
+  const rows = must(await db().from("ads").update({ status: to, updated_at: ts() }).eq("id", adId).eq("status", from).select("id"), "update ad") as { id: number }[];
+  if (!rows.length) throw new Error("This ad changed while you were looking at it. Reload to see its current state.");
 }
 
 async function loadAd(adId: number): Promise<Ad> {
@@ -233,8 +240,8 @@ async function tryExactReuse(ad: Ad, version: Version): Promise<boolean> {
   // that ClearPath's own copy didn't, so it gets a review instead of reusing the approval.
   if (ad.channel === "affiliate_article" && ad.submitterKind === "affiliate" && original.ads.submitter_kind !== "affiliate") return false;
   const reason = `Exact copy of “${original.ads.title}” version ${original.versions.number}, approved by ${original.approved_by}.`;
+  await moveStatus(ad.id, "in_review", "approved");
   must(await db().from("approvals").insert({ ad_id: ad.id, version_id: version.id, content_hash: version.contentHash, kind: "exact_reuse", approved_by: original.approved_by, reason, created_at: ts() }), "record approval");
-  await setStatus(ad.id, "approved");
   await addEvent({ adId: ad.id, versionId: version.id, actorName: "ClearPath Review", actorRole: "system", type: "auto_approved", payload: { reason } });
   return true;
 }
@@ -315,7 +322,7 @@ export async function submitVersion(adId: number, input: { fields: AdField[]; by
     ad_id: adId, number: prev.number + 1, fields: input.fields, submitted_by: input.by, note: input.note ?? null,
     content_hash: contentHash({ product: ad.product, channel: ad.channel, fields: input.fields }), submitted_at: ts(),
   }).select("*").single(), "create version"));
-  await setStatus(adId, "in_review");
+  await moveStatus(adId, "sent_back", "in_review");
   await addEvent({ adId, versionId: version.id, actorName: input.by, actorRole: "submitter", type: "resubmitted", payload: { note: input.note ?? null } });
   await carryReviewerIssues(prev, version);
   await afterInsert(ad, version, deps);
@@ -342,7 +349,7 @@ export async function sendBack(adId: number, input: {
       throw new Error("The issues changed since this page loaded, so the fixed text is different. Reload and check it again.");
     }
   }
-  await setStatus(adId, "sent_back");
+  await moveStatus(adId, "in_review", "sent_back");
   await addEvent({ adId, versionId: version.id, actorName: input.reviewer, actorRole: "reviewer", type: "sent_back",
     payload: { note: input.note?.trim() || null, issueIds: open.map((i) => i.id), approveOnceFixed: expectedHash } });
 }
@@ -353,8 +360,8 @@ async function tryApprovedOnceFixed(ad: Ad, version: Version): Promise<boolean> 
   const ev = rows[0] ? toEvent(rows[0]) : null;
   if (!ev || !ev.payload.approveOnceFixed || ev.payload.approveOnceFixed !== version.contentHash) return false;
   const reason = `${ev.actorName} approved this text in advance on ${new Date(ev.createdAt).toISOString().slice(0, 10)}: the suggested fixes, applied exactly.`;
+  await moveStatus(ad.id, "in_review", "approved");
   must(await db().from("approvals").insert({ ad_id: ad.id, version_id: version.id, content_hash: version.contentHash, kind: "approved_once_fixed", approved_by: ev.actorName, reason, created_at: ts() }), "record approval");
-  await setStatus(ad.id, "approved");
   await addEvent({ adId: ad.id, versionId: version.id, actorName: "ClearPath Review", actorRole: "system", type: "auto_approved", payload: { reason } });
   return true;
 }
@@ -423,8 +430,8 @@ export async function approve(adId: number, input: { reviewer: string; reason?: 
   if (blocking.length && !input.reason?.trim()) {
     throw new Error(`Can't approve while ${blocking.length} must-fix ${blocking.length === 1 ? "issue is" : "issues are"} open.`);
   }
+  await moveStatus(adId, "in_review", "approved");
   must(await db().from("approvals").insert({ ad_id: adId, version_id: version.id, content_hash: version.contentHash, kind: "person", approved_by: input.reviewer, reason: input.reason?.trim() || null, created_at: ts() }), "record approval");
-  await setStatus(adId, "approved");
   await addEvent({ adId, versionId: version.id, actorName: input.reviewer, actorRole: "reviewer", type: "approved", payload: { reason: input.reason?.trim() || null, overrode: blocking.length } });
 }
 
