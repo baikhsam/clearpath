@@ -24,7 +24,7 @@ export interface Ad {
 }
 export interface Version { id: number; adId: number; number: number; fields: AdField[]; contentHash: string; submittedBy: string; note: string | null; submittedAt: string }
 export interface Check { id: number; versionId: number; status: "running" | "done" | "failed"; model: string | null; rulesChecked: number | null; error: string | null; startedAt: string; finishedAt: string | null }
-export interface Issue extends Finding { id: number; versionId: number; reviewStatus: "open" | "dismissed"; reviewerNote: string | null }
+export interface Issue extends Finding { id: number; versionId: number; checkId: number | null; reviewStatus: "open" | "dismissed"; reviewerNote: string | null }
 export interface Approval { id: number; adId: number; versionId: number; versionNumber: number; contentHash: string; kind: "person" | "exact_reuse" | "approved_once_fixed"; approvedBy: string; reason: string | null; createdAt: string }
 export interface Event { id: number; adId: number; versionId: number | null; actorName: string; actorRole: "reviewer" | "submitter" | "system"; type: string; payload: Record<string, unknown>; createdAt: string }
 
@@ -32,7 +32,7 @@ export interface Event { id: number; adId: number; versionId: number | null; act
 const toAd = (r: any): Ad => ({ id: r.id, title: r.title, product: r.product, channel: r.channel, submitterName: r.submitter_name, submitterOrg: r.submitter_org, submitterKind: r.submitter_kind, sourceAdId: r.source_ad_id, status: r.status, createdAt: r.created_at, updatedAt: r.updated_at });
 const toVersion = (r: any): Version => ({ id: r.id, adId: r.ad_id, number: r.number, fields: r.fields, contentHash: r.content_hash, submittedBy: r.submitted_by, note: r.note, submittedAt: r.submitted_at });
 const toCheck = (r: any): Check => ({ id: r.id, versionId: r.version_id, status: r.status, model: r.model, rulesChecked: r.rules_checked, error: r.error, startedAt: r.started_at, finishedAt: r.finished_at });
-const toIssue = (r: any): Issue => ({ id: r.id, versionId: r.version_id, ruleId: r.rule_id, source: r.source as IssueSource, severity: r.severity as Severity, title: r.title, explanation: r.explanation, field: r.field ?? undefined, quote: r.quote ?? undefined, quoteInPrevious: r.quote_in_previous ?? undefined, suggestion: r.suggestion ?? undefined, replacement: r.replacement ?? undefined, citation: r.citation ?? undefined, reviewStatus: r.review_status, reviewerNote: r.reviewer_note, dismissed: r.review_status === "dismissed" });
+const toIssue = (r: any): Issue => ({ id: r.id, versionId: r.version_id, checkId: r.check_id ?? null, ruleId: r.rule_id, source: r.source as IssueSource, severity: r.severity as Severity, title: r.title, explanation: r.explanation, field: r.field ?? undefined, quote: r.quote ?? undefined, quoteInPrevious: r.quote_in_previous ?? undefined, suggestion: r.suggestion ?? undefined, replacement: r.replacement ?? undefined, citation: r.citation ?? undefined, reviewStatus: r.review_status, reviewerNote: r.reviewer_note, dismissed: r.review_status === "dismissed" });
 const toEvent = (r: any): Event => ({ id: r.id, adId: r.ad_id, versionId: r.version_id, actorName: r.actor_name, actorRole: r.actor_role, type: r.type, payload: r.payload, createdAt: r.created_at });
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -62,6 +62,15 @@ async function snapshot(): Promise<Snapshot> {
     approvals: must(approvals, "load approvals").map((r: Record<string, unknown>) => ({ id: r.id as number, adId: r.ad_id as number, versionId: r.version_id as number, contentHash: r.content_hash as string, kind: r.kind as Approval["kind"], approvedBy: r.approved_by as string, reason: r.reason as string | null, createdAt: r.created_at as string })),
     events: must(events, "load events").map(toEvent),
   };
+}
+
+/**
+ * The issues that count for a version: the latest check's findings plus anything a reviewer raised.
+ * A retried check writes a fresh set, so older checks' findings are ignored rather than duplicated.
+ */
+function currentIssues(s: Snapshot, versionId: number): Issue[] {
+  const latest = s.checks.filter((c) => c.versionId === versionId).at(-1);
+  return s.issues.filter((i) => i.versionId === versionId && (i.checkId === null || i.checkId === latest?.id));
 }
 
 // ---------- Views ----------
@@ -103,7 +112,7 @@ function buildReview(s: Snapshot, adId: number, versionNumber?: number): Review 
     const prev = versions.find((v) => v.number === version.number - 1)!;
     const sentBack = events.filter((e) => e.type === "sent_back" && e.versionId === prev.id).at(-1);
     base = { kind: "previous", adId, title: ad.title, number: prev.number, fields: prev.fields, sentBackAt: sentBack?.createdAt ?? null };
-    earlier = s.issues.filter((i) => i.versionId === prev.id);
+    earlier = currentIssues(s, prev.id);
   } else if (sourceAd) {
     const approval = s.approvals.filter((a) => a.adId === sourceAd.id).at(-1);
     const approved = approval && s.versions.find((v) => v.id === approval.versionId);
@@ -111,7 +120,7 @@ function buildReview(s: Snapshot, adId: number, versionNumber?: number): Review 
   }
 
   const check = s.checks.filter((c) => c.versionId === version.id).at(-1) ?? null;
-  const issues = s.issues.filter((i) => i.versionId === version.id);
+  const issues = currentIssues(s, version.id);
   const open = issues.filter((i) => i.reviewStatus === "open");
   const carried = carryIssues(earlier, open);
   const diffs = diffFields(base?.fields ?? null, version.fields);
@@ -187,6 +196,15 @@ async function loadAd(adId: number): Promise<Ad> {
   return toAd(must(await db().from("ads").select("*").eq("id", adId).single(), "load ad"));
 }
 
+/** Database version of currentIssues: the latest check's findings plus reviewer-raised issues. */
+async function loadCurrentIssues(versionId: number, filter: { status?: Issue["reviewStatus"] } = {}): Promise<Issue[]> {
+  const latest = must(await db().from("checks").select("id").eq("version_id", versionId).order("id", { ascending: false }).limit(1), "load latest check") as { id: number }[];
+  let q = db().from("issues").select("*").eq("version_id", versionId)
+    .or(latest[0] ? `check_id.eq.${latest[0].id},check_id.is.null` : "check_id.is.null");
+  if (filter.status) q = q.eq("review_status", filter.status);
+  return (must(await q.order("id"), "load issues") as unknown[]).map(toIssue);
+}
+
 async function latestVersion(adId: number): Promise<Version> {
   return toVersion(must(await db().from("versions").select("*").eq("ad_id", adId).order("number", { ascending: false }).limit(1).single(), "load version"));
 }
@@ -211,23 +229,33 @@ export async function runChecksForVersion(versionId: number, ai: AiChecker = liv
   const prev = version.number > 1
     ? toVersion(must(await db().from("versions").select("*").eq("ad_id", ad.id).eq("number", version.number - 1).single(), "load previous"))
     : null;
+  // Read what the reviewer already decided before this run's check becomes the latest one.
+  const priorOnThis = await loadCurrentIssues(versionId, { status: "dismissed" });
+  const priorOnPrev = prev ? await loadCurrentIssues(prev.id, { status: "dismissed" }) : [];
   const check = must(await db().from("checks").insert({ version_id: versionId, status: "running", started_at: ts() }).select("id").single(), "start check") as { id: number };
 
   const outcome = await runChecks({ product: ad.product, channel: ad.channel, fields: version.fields }, prev?.fields ?? null, ai, { submitterKind: ad.submitterKind });
-  // An issue the reviewer already dismissed on the previous version stays dismissed.
-  const earlierDismissed = prev
-    ? (must(await db().from("issues").select("*").eq("version_id", prev.id).eq("review_status", "dismissed"), "load dismissed") as unknown[]).map(toIssue)
-    : [];
-  const carried = carryIssues(earlierDismissed, outcome.findings);
-  const keptDismissed = new Map(carried.dismissedEarlier.map((f) => [f, earlierDismissed.find((e) => carryIssues([e], [f]).dismissedEarlier.length)!]));
+  // An issue the reviewer already dismissed stays dismissed: on a retry of this version, or on the next version.
+  const stripCarried = (note: string | null) => note?.replace(/^Dismissed on version \d+: /, "") || null;
+  const dismissedBefore = [
+    ...priorOnThis.filter((i) => i.source !== "reviewer").map((i) => ({ issue: i, note: i.reviewerNote })),
+    ...priorOnPrev.filter((i) => i.source !== "reviewer").map((i) => {
+      const reason = stripCarried(i.reviewerNote);
+      return { issue: i, note: `Dismissed on version ${prev!.number}${reason ? `: ${reason}` : ""}` };
+    }),
+  ];
+  const dismissedNote = (f: Finding) => dismissedBefore.find((d) => carryIssues([{ ...d.issue, dismissed: true }], [f]).dismissedEarlier.length);
   if (outcome.findings.length) {
-    must(await db().from("issues").insert(outcome.findings.map((f) => ({
-      review_status: keptDismissed.has(f) ? "dismissed" : "open",
-      reviewer_note: keptDismissed.has(f) ? `Dismissed on version ${prev!.number}${keptDismissed.get(f)!.reviewerNote ? `: ${keptDismissed.get(f)!.reviewerNote!.replace(/^Dismissed on version \d+: /, "")}` : ""}` : null,
-      version_id: versionId, check_id: check.id, rule_id: f.ruleId, source: f.source, severity: f.severity, title: f.title,
-      explanation: f.explanation, field: f.field ?? null, quote: f.quote ?? null, suggestion: f.suggestion ?? null, citation: f.citation ?? null, created_at: ts(),
-      replacement: f.replacement ?? null, quote_in_previous: f.quoteInPrevious ?? false,
-    }))), "save issues");
+    must(await db().from("issues").insert(outcome.findings.map((f) => {
+      const d = dismissedNote(f);
+      return {
+        review_status: d ? "dismissed" : "open",
+        reviewer_note: d ? d.note : null,
+        version_id: versionId, check_id: check.id, rule_id: f.ruleId, source: f.source, severity: f.severity, title: f.title,
+        explanation: f.explanation, field: f.field ?? null, quote: f.quote ?? null, suggestion: f.suggestion ?? null, citation: f.citation ?? null, created_at: ts(),
+        replacement: f.replacement ?? null, quote_in_previous: f.quoteInPrevious ?? false,
+      };
+    })), "save issues");
   }
   must(await db().from("checks").update({ status: outcome.status, model: outcome.model, rules_checked: outcome.rulesChecked, error: outcome.error ?? null, finished_at: ts() }).eq("id", check.id), "finish check");
   await addEvent({ adId: ad.id, versionId, actorName: "ClearPath Review", actorRole: "system", type: outcome.status === "done" ? "check_finished" : "check_failed", payload: { issues: outcome.findings.length, error: outcome.error } });
@@ -281,7 +309,7 @@ export async function sendBack(adId: number, input: { reviewer: string; note?: s
   const ad = await loadAd(adId);
   if (ad.status !== "in_review") throw new Error("Only an ad in review can be sent back.");
   const version = await latestVersion(adId);
-  const open = (must(await db().from("issues").select("*").eq("version_id", version.id).eq("review_status", "open"), "load issues") as unknown[]).map(toIssue);
+  const open = await loadCurrentIssues(version.id, { status: "open" });
   // Approve once fixed: the reviewer approves, in advance, exactly the text the suggested fixes produce.
   let expectedHash: string | null = null;
   if (input.approveOnceFixed) {
@@ -319,7 +347,7 @@ export async function approve(adId: number, input: { reviewer: string; reason?: 
   const ad = await loadAd(adId);
   if (ad.status !== "in_review") throw new Error("Only an ad in review can be approved.");
   const version = await latestVersion(adId);
-  const blocking = must(await db().from("issues").select("id").eq("version_id", version.id).eq("review_status", "open").eq("severity", "must_fix"), "load issues") as { id: number }[];
+  const blocking = (await loadCurrentIssues(version.id, { status: "open" })).filter((i) => i.severity === "must_fix");
   if (blocking.length && !input.reason?.trim()) {
     throw new Error(`Can't approve while ${blocking.length} must-fix ${blocking.length === 1 ? "issue is" : "issues are"} open.`);
   }
