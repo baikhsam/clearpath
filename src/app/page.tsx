@@ -1,10 +1,108 @@
-export default function Home() {
+import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { Badge } from "@/components/ui/badge";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { getQueue, type QueueItem } from "@/lib/server/repo";
+import { CHANNEL_LABEL, PRODUCT_LABEL } from "@/lib/domain/types";
+import { plural, waited } from "@/lib/format";
+
+type Tab = "turn" | "waiting" | "approved";
+const TABS: { id: Tab; label: string; status: QueueItem["status"]; when: string }[] = [
+  { id: "turn", label: "Your turn", status: "in_review", when: "Waiting" },
+  { id: "waiting", label: "Waiting on submitters", status: "sent_back", when: "Sent back" },
+  { id: "approved", label: "Approved", status: "approved", when: "Approved" },
+];
+
+export default function QueuePage({ searchParams }: PageProps<"/">) {
   return (
-    <main className="mx-auto w-full max-w-3xl px-8 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight">ClearPath Review</h1>
-      <p className="mt-2 text-muted-foreground">
-        Change-aware compliance review. Being built now.
-      </p>
+    <main className="page">
+      <div className="qhead">
+        <div>
+          <h1>Review queue</h1>
+          <div className="meta">Oldest first. Each ad shows only what needs your attention.</div>
+        </div>
+        <a className="inline-flex h-9 items-center rounded-lg border border-[var(--input)] bg-card px-4 text-sm font-medium" href="/export.csv">Export to spreadsheet</a>
+      </div>
+      <Suspense fallback={<p className="empty">Loading the queue…</p>}>
+        <Queue searchParams={searchParams} />
+      </Suspense>
     </main>
   );
+}
+
+async function Queue({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
+  await connection();
+  const sp = await searchParams;
+  const tab = TABS.find((t) => t.id === sp.tab) ?? TABS[0];
+  const all = await getQueue();
+  const rows = all
+    .filter((q) => q.status === tab.status)
+    .sort((a, b) => (tab.id === "approved" ? Date.parse(b.since) - Date.parse(a.since) : Date.parse(a.since) - Date.parse(b.since)));
+
+  return (
+    <>
+      <AutoRefresh active={rows.some((r) => r.checking)} />
+      <div className="qtools">
+        <nav className="seg" aria-label="Queue views">
+          {TABS.map((t) => (
+            <Link key={t.id} href={t.id === "turn" ? "/" : `/?tab=${t.id}`} aria-current={t.id === tab.id ? "true" : undefined}>
+              {t.label}<span className="n">{all.filter((q) => q.status === t.status).length}</span>
+            </Link>
+          ))}
+        </nav>
+      </div>
+      {rows.length === 0 ? (
+        <p className="empty">
+          {tab.id === "turn" ? "Nothing is waiting on you. New ads appear here as soon as they're submitted." :
+           tab.id === "waiting" ? "No ads are with submitters right now." : "Nothing approved yet."}
+        </p>
+      ) : (
+        <div className="panel qtable">
+          <div className="tr th" role="presentation">
+            <div>Ad</div><div>{tab.id === "turn" ? "Needs your attention" : tab.id === "waiting" ? "Sent back with" : "How"}</div><div>From</div><div style={{ textAlign: "right" }}>{tab.when}</div>
+          </div>
+          {rows.map((q) => (
+            <Link className="tr" key={q.id} href={`/review/${q.id}`}>
+              <div className="c1">
+                <div className="t">{q.title}</div>
+                <div className="s">{PRODUCT_LABEL[q.product]} · {CHANNEL_LABEL[q.channel]} · version {q.versionNumber}</div>
+              </div>
+              <div className="c4 att"><Attention q={q} tab={tab.id} /></div>
+              <div className="c2 s">
+                {q.submitterKind === "affiliate"
+                  ? <>{q.submitterOrg} <Badge variant="outline" className="ml-1">Affiliate</Badge></>
+                  : <>{q.submitterName} · Marketing</>}
+              </div>
+              <div className="c5 wait">{waited(q.since)}</div>
+            </Link>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Attention({ q, tab }: { q: QueueItem; tab: Tab }) {
+  if (tab === "approved") {
+    const how = q.approval?.kind === "exact_reuse" ? "Exact copy, approved automatically"
+      : q.approval?.kind === "approved_once_fixed" ? `Fixes applied, as ${q.approval.approvedBy} approved`
+      : `Approved by ${q.approval?.approvedBy}`;
+    return <span className="muted text-sm font-normal">{how}</span>;
+  }
+  if (tab === "waiting") return <span className="text-sm font-normal">{plural(q.sentBackIssues, "issue")} to fix</span>;
+  if (q.checking) return <><span className="spinner" aria-hidden="true" /><span className="muted">Checking…</span></>;
+  if (q.checkFailed) return <span className="muted">AI check failed · review manually</span>;
+
+  const parts: React.ReactNode[] = [];
+  if (q.baseKind === "previous") {
+    if (q.fixed) parts.push(<span key="f" className="good">{q.fixed} fixed</span>);
+    if (q.stillOpen) parts.push(<span key="o" className="bad">{q.stillOpen} still open</span>);
+    if (q.added) parts.push(<span key="a" className="bad">{plural(q.added, "new problem")}</span>);
+    if (!q.stillOpen && !q.added) parts.push(<span key="n" className="muted">nothing new</span>);
+  } else {
+    parts.push(<span key="k">{q.baseKind === "source" ? `${plural(q.changeCount, "change")} from the approved ad` : "New ad"}</span>);
+    parts.push(q.problems ? <span key="p" className="bad">{plural(q.problems, "problem")}</span> : <span key="p" className="good">no problems found</span>);
+  }
+  return <>{parts}</>;
 }

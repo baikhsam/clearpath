@@ -138,6 +138,10 @@ export interface QueueItem {
   checking: boolean; checkFailed: boolean;
   problems: number; fixed: number; added: number; stillOpen: number;
   baseKind: "previous" | "source" | null; changeCount: number;
+  /** When it reached its current state: submitted, sent back or approved. */
+  since: string;
+  approval: { kind: Approval["kind"]; approvedBy: string } | null;
+  sentBackIssues: number;
 }
 
 export async function getQueue(): Promise<QueueItem[]> {
@@ -153,6 +157,11 @@ export async function getQueue(): Promise<QueueItem[]> {
       problems: r.issues.filter((i) => i.reviewStatus === "open").length,
       fixed: r.carried.fixed.length, added: r.carried.added.length, stillOpen: r.carried.stillOpen.length,
       baseKind: r.base?.kind ?? null, changeCount: r.changes.length,
+      since: ad.status === "approved" ? r.approval?.createdAt ?? r.version.submittedAt
+        : ad.status === "sent_back" ? r.events.filter((e) => e.type === "sent_back").at(-1)?.createdAt ?? r.version.submittedAt
+        : r.version.submittedAt,
+      approval: r.approval ? { kind: r.approval.kind, approvedBy: r.approval.approvedBy } : null,
+      sentBackIssues: r.issues.filter((i) => i.reviewStatus === "open").length,
     };
   });
 }

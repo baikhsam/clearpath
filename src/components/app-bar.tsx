@@ -1,0 +1,63 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { resetDemo } from "@/app/actions";
+
+interface Person { slug: string; name: string; org: string; kind: "marketing" | "affiliate" }
+
+export function AppBar({ reviewer, submitters }: { reviewer: string; submitters: Person[] }) {
+  const path = usePathname();
+  const slug = path.startsWith("/my/") ? path.split("/")[2] : null;
+  const me = submitters.find((s) => s.slug === slug);
+  const home = me ? `/my/${me.slug}` : "/";
+  const label = me ? `${me.kind === "affiliate" ? "Affiliate" : "Marketing"} · ${me.name}` : `Compliance · ${reviewer}`;
+
+  return (
+    <header className="bar">
+      <Link className="brandmark" href={home}><i aria-hidden="true" />ClearPath Review</Link>
+      <nav className="nav" aria-label="Main">
+        {me ? (
+          <>
+            <Link href={home} aria-current={path === home ? "page" : undefined}>My ads</Link>
+            <Link href={`${home}/new`} aria-current={path === `${home}/new` ? "page" : undefined}>Submit an ad</Link>
+          </>
+        ) : (
+          <>
+            <Link href="/" aria-current={path === "/" ? "page" : undefined}>Queue</Link>
+            <Link href="/history" aria-current={path === "/history" ? "page" : undefined}>Activity</Link>
+          </>
+        )}
+      </nav>
+      <div className="role">
+        <span className="muted">Demo · viewing as</span>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" className="h-9 border-[var(--input)]">{label} <span aria-hidden="true">▾</span></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuLabel>Compliance</DropdownMenuLabel>
+            <DropdownMenuItem asChild><Link href="/">{reviewer} · Reviewer</Link></DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Submitters</DropdownMenuLabel>
+            {submitters.map((s) => (
+              <DropdownMenuItem key={s.slug} asChild>
+                <Link href={`/my/${s.slug}`}>{s.name} · {s.org}</Link>
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+            <form action={resetDemo}>
+              <DropdownMenuItem asChild>
+                <button type="submit" className="w-full">Reset demo data</button>
+              </DropdownMenuItem>
+            </form>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </header>
+  );
+}

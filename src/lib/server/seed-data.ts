@@ -68,3 +68,12 @@ export const SEED: SeedStep[] = [
       { name: "body", label: "Body", text: "Earn 3% cash back on up to $1,500 in purchases each quarter, then 1%. No annual fee. Purchase APR: 21.24%–29.99% variable, based on your credit." },
     ] },
 ];
+
+/** People you can view the demo as. Affiliates have no account: their page is a private link. */
+export const SUBMITTERS = [
+  { slug: "dana", name: "Dana Lee", org: "ClearPath Marketing", kind: "marketing" as const },
+  { slug: "priya", name: "Priya Shah", org: "ClearPath Marketing", kind: "marketing" as const },
+  { slug: "loanblog", name: "Jordan Park", org: "LoanBlog", kind: "affiliate" as const },
+  { slug: "ratehub", name: "Chris Wu", org: "RateHub", kind: "affiliate" as const },
+];
+export type Submitter = (typeof SUBMITTERS)[number];

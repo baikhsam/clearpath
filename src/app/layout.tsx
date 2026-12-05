@@ -1,16 +1,13 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
+import { AppBar } from "@/components/app-bar";
+import { REVIEWER, SUBMITTERS } from "@/lib/server/seed-data";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+/** ClearPath's brand face, used inside ad previews only. */
+const adFace = Bricolage_Grotesque({ variable: "--font-ad", subsets: ["latin"], weight: "700" });
 
 export const metadata: Metadata = {
   title: "ClearPath Review",
@@ -19,11 +16,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${adFace.variable} h-full antialiased`}>
+      <body className="min-h-full flex flex-col">
+        <AppBar reviewer={REVIEWER} submitters={SUBMITTERS} />
+        {children}
+      </body>
     </html>
   );
 }
