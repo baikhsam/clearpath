@@ -107,6 +107,7 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
             <div className="compare">
               {r.base?.kind === "previous" ? <>Changes since <b>version {r.base.number}</b>{r.base.sentBackAt && <>, sent back {shortDate(r.base.sentBackAt)}</>}</>
                 : r.base?.kind === "source" ? <>Changes from the approved ad <b>{r.base.title}</b> · {Math.round((r.similarity ?? 0) * 100)}% the same</>
+                : r.unrelatedSource ? <>Version {r.version.number} · started from <b>{r.unrelatedSource.title}</b>, but only {Math.round((r.similarity ?? 0) * 100)}% is the same, so it&apos;s reviewed as a new ad</>
                 : <>Version {r.version.number}</>}
             </div>
             <nav className="seg" aria-label="How to show the ad">

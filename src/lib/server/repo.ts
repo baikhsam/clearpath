@@ -98,7 +98,12 @@ export interface Review {
   events: Event[];
   similarity: number | null;
   sourceAd: Ad | null;
+  /** The approved ad this one started from, when it was rewritten too much to compare against. */
+  unrelatedSource: { adId: number; title: string } | null;
 }
+
+/** Below this share of unchanged text, an adaptation is reviewed as a new ad (like a translation-memory cutoff). */
+export const SIMILARITY_CUTOFF = 0.5;
 
 function buildReview(s: Snapshot, adId: number, versionNumber?: number): Review {
   const ad = s.ads.find((a) => a.id === adId);
@@ -120,6 +125,12 @@ function buildReview(s: Snapshot, adId: number, versionNumber?: number): Review 
     const approved = approval && s.versions.find((v) => v.id === approval.versionId);
     if (approved) base = { kind: "source", adId: sourceAd.id, title: sourceAd.title, number: approved.number, fields: approved.fields, sentBackAt: null };
   }
+  const sim = base?.kind === "source" ? similarity(base.fields, version.fields) : null;
+  let unrelatedSource: Review["unrelatedSource"] = null;
+  if (base?.kind === "source" && sim !== null && sim < SIMILARITY_CUTOFF) {
+    unrelatedSource = { adId: base.adId, title: base.title };
+    base = null;
+  }
 
   const check = s.checks.filter((c) => c.versionId === version.id).at(-1) ?? null;
   const issues = currentIssues(s, version.id);
@@ -135,7 +146,7 @@ function buildReview(s: Snapshot, adId: number, versionNumber?: number): Review 
 
   return {
     ad, versions, version, base, check, issues, diffs, changes: listChanges(diffs), carried, summary, approval, events,
-    similarity: base?.kind === "source" ? similarity(base.fields, version.fields) : null, sourceAd,
+    similarity: sim, sourceAd, unrelatedSource,
   };
 }
 
@@ -214,10 +225,13 @@ async function latestVersion(adId: number): Promise<Version> {
 /** If this exact text (same product and channel) was already approved by a person, approve it again. */
 async function tryExactReuse(ad: Ad, version: Version): Promise<boolean> {
   const candidates = [ad.id, ...(ad.sourceAdId ? [ad.sourceAdId] : [])];
-  const rows = must(await db().from("approvals").select("*, versions(number), ads(title)").in("ad_id", candidates).eq("content_hash", version.contentHash).order("id", { ascending: false }).limit(1), "find approval") as Record<string, unknown>[];
+  const rows = must(await db().from("approvals").select("*, versions(number), ads(title, submitter_kind)").in("ad_id", candidates).eq("content_hash", version.contentHash).order("id", { ascending: false }).limit(1), "find approval") as Record<string, unknown>[];
   const match = rows[0];
   if (!match) return false;
-  const original = match as { approved_by: string; ad_id: number; versions: { number: number }; ads: { title: string } };
+  const original = match as { approved_by: string; ad_id: number; versions: { number: number }; ads: { title: string; submitter_kind: Ad["submitterKind"] } };
+  // Same words, new context: an affiliate publishing ClearPath's article needs a paid-relationship disclosure
+  // that ClearPath's own copy didn't, so it gets a review instead of reusing the approval.
+  if (ad.channel === "affiliate_article" && ad.submitterKind === "affiliate" && original.ads.submitter_kind !== "affiliate") return false;
   const reason = `Exact copy of “${original.ads.title}” version ${original.versions.number}, approved by ${original.approved_by}.`;
   must(await db().from("approvals").insert({ ad_id: ad.id, version_id: version.id, content_hash: version.contentHash, kind: "exact_reuse", approved_by: original.approved_by, reason, created_at: ts() }), "record approval");
   await setStatus(ad.id, "approved");
