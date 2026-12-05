@@ -8,6 +8,8 @@ import { submitAd } from "@/app/actions";
 import { getApprovedSources } from "@/lib/server/repo";
 import { SUBMITTERS } from "@/lib/server/seed-data";
 
+export const metadata = { title: "Submit an ad" };
+
 export default function NewAdPage({ params }: PageProps<"/my/[who]/new">) {
   return (
     <main className="page">

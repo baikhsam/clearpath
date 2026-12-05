@@ -242,6 +242,15 @@
   .qtable { margin-top: 16px; }
   .tr { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.7fr) minmax(0, 1.2fr) 80px; gap: 16px; align-items: center; padding: 16px 20px; border-top: 1px solid var(--border); text-decoration: none; color: inherit; }
   a.tr:hover { background: var(--background); }
+  /* A table row that opens like a link: the link in the first cell stretches over the whole row */
+  .link-row { position: relative; }
+  .link-row:hover { background: var(--background); }
+  .row-link { display: block; color: inherit; text-decoration: none; }
+  .row-link::after { content: ""; position: absolute; inset: 0; }
+  .row-link:focus-visible { outline: none; }
+  .row-link:focus-visible::after { outline: 2px solid var(--ring); outline-offset: -2px; }
+  .link-row:last-child, .link-row:last-child .row-link::after { border-radius: 0 0 12px 12px; }
+  .tab-short { display: none; }
   .tr:first-child { border-top: 0; }
   .th { font-size: 12px; font-weight: 500; color: var(--muted-foreground); padding-top: 12px; padding-bottom: 12px; background: var(--muted); border-radius: 12px 12px 0 0; }
   .tr .t { font-weight: 600; }
@@ -314,7 +323,13 @@
 
   @media (max-width: 900px) {
     .bar { padding: 0 16px; gap: 12px; }
-    .nav, .role .muted { display: none; }
+    .role .muted { display: none; }
+    /* Nav moves to its own row under the brand */
+    .bar { flex-wrap: wrap; height: auto; padding: 8px 16px 0; row-gap: 4px; }
+    .nav { order: 3; width: calc(100% + 32px); margin: 0 -16px; padding: 4px 12px 8px; border-top: 1px solid var(--border); }
+    .role-label { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tab-long { display: none; }
+    .tab-short { display: inline; }
     .page { padding: 20px 16px 48px; }
     .head { flex-direction: column; gap: 16px; }
     .actions { align-items: stretch; width: 100%; }

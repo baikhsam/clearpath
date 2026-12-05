@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { safeNext } from "@/lib/auth";
 import { signIn } from "./actions";
 
-export const metadata = { title: "Sign in · ClearPath Review" };
+export const metadata = { title: "Sign in" };
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (

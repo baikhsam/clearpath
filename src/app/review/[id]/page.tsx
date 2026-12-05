@@ -15,6 +15,7 @@ import { MarkerLinks } from "@/components/marker-links";
 import { ReviewSkeleton } from "@/components/skeletons";
 import { DecisionButton, DecisionProbe, DecisionProvider, SubmitButton } from "@/components/pending";
 import { DismissForm } from "@/components/dismiss-form";
+import { DocTitle } from "@/components/doc-title";
 import { StickyIfFits } from "@/components/sticky-if-fits";
 import { Check, Flag } from "lucide-react";
 import { addIssue, addIssueAt, approve, dismissIssue, restoreIssue, retryCheck, sendBack } from "@/app/actions";
@@ -27,6 +28,8 @@ import { CHANNEL_LABEL, PRODUCT_LABEL } from "@/lib/domain/types";
 import { getReview, type Issue, type Review } from "@/lib/server/repo";
 import { ago, dateTime, plural, shortDate } from "@/lib/format";
 import { eventText } from "@/lib/events";
+
+export const metadata = { title: "Review" };
 
 export default function ReviewPage({ params, searchParams }: PageProps<"/review/[id]">) {
   return (
@@ -67,6 +70,7 @@ async function ReviewScreen({ params, searchParams }: Pick<PageProps<"/review/[i
   return (
     <DecisionProvider>
       <AutoRefresh active={checking} />
+      <DocTitle title={r.ad.title} />
       <MarkerLinks />
       <div className="head">
         <div>

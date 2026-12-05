@@ -13,6 +13,9 @@ import { CHANNEL_FIELDS, CHANNEL_LABEL, PRODUCT_LABEL, isProblem } from "@/lib/d
 import { sentBackText } from "@/lib/domain/wording";
 import { ago, dateTime } from "@/lib/format";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { DocTitle } from "@/components/doc-title";
+
+export const metadata = { title: "My ad" };
 
 export default function MyAdPage({ params }: PageProps<"/my/[who]/ads/[id]">) {
   return (
@@ -47,6 +50,7 @@ async function MyAd({ params }: { params: PageProps<"/my/[who]/ads/[id]">["param
   return (
     <>
       <AutoRefresh active={checking} />
+      <DocTitle title={r.ad.title} />
       <Link className="crumb" href={`/my/${me.slug}`}>← My ads</Link>
       <div className="head">
         <div>

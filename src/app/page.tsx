@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { Download } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DocTitle } from "@/components/doc-title";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -12,11 +15,13 @@ import { plural, waited } from "@/lib/format";
 import { toFixText } from "@/lib/domain/wording";
 
 type Tab = "turn" | "waiting" | "approved";
-const TABS: { id: Tab; label: string; status: QueueItem["status"]; when: string }[] = [
+const TABS: { id: Tab; label: string; short?: string; status: QueueItem["status"]; when: string }[] = [
   { id: "turn", label: "Your turn", status: "in_review", when: "Waiting" },
-  { id: "waiting", label: "Waiting on submitters", status: "sent_back", when: "Sent back" },
+  { id: "waiting", label: "Waiting on submitters", short: "Waiting", status: "sent_back", when: "Sent back" },
   { id: "approved", label: "Approved", status: "approved", when: "Approved" },
 ];
+
+export const metadata = { title: "Review queue" };
 
 export default function QueuePage({ searchParams }: PageProps<"/">) {
   return (
@@ -26,7 +31,7 @@ export default function QueuePage({ searchParams }: PageProps<"/">) {
           <h1>Review queue</h1>
           <div className="meta">Oldest first. Each ad shows only what needs your attention.</div>
         </div>
-        <a className="inline-flex h-9 items-center rounded-lg border border-[var(--input)] bg-card px-4 text-sm font-medium" href="/export.csv">Export to spreadsheet</a>
+        <Button variant="outline" asChild className="h-9 border-[var(--input)] bg-card px-4"><a href="/export.csv" download><Download aria-hidden="true" />Export to spreadsheet</a></Button>
       </div>
       <Suspense fallback={<QueueSkeleton />}>
         <Queue searchParams={searchParams} />
@@ -49,13 +54,14 @@ async function Queue({ searchParams }: { searchParams: PageProps<"/">["searchPar
   return (
     <>
       <AutoRefresh active={rows.some((r) => r.checking)} />
+      <DocTitle title={`Review queue (${all.filter((q) => q.status === "in_review").length})`} />
       {sent && <Flash id={`sent-${sent.id}`} param="sent" message={`Sent “${sent.title}” back to ${sent.submitterKind === "affiliate" ? sent.submitterOrg : sent.submitterName}.`} link={{ label: "View", href: "/?tab=waiting" }} />}
       {sp.reset === "1" && <Flash id="reset" param="reset" message="Demo data reset. Everything is back to the start." />}
       <div className="qtools">
         <nav className="seg" aria-label="Queue views">
           {TABS.map((t) => (
             <Link key={t.id} href={t.id === "turn" ? "/" : `/?tab=${t.id}`} aria-current={t.id === tab.id ? "true" : undefined}>
-              {t.label}<span className="n">{all.filter((q) => q.status === t.status).length}</span>
+              {t.short ? <><span className="tab-long">{t.label}</span><span className="tab-short">{t.short}</span></> : t.label}<span className="n">{all.filter((q) => q.status === t.status).length}</span>
             </Link>
           ))}
         </nav>
@@ -66,24 +72,24 @@ async function Queue({ searchParams }: { searchParams: PageProps<"/">["searchPar
            tab.id === "waiting" ? "No ads are with submitters right now." : "Nothing approved yet."}
         </p>
       ) : (
-        <div className="panel qtable">
-          <div className="tr th" role="presentation">
-            <div>Ad</div><div>{tab.id === "turn" ? "Needs your attention" : tab.id === "waiting" ? "Sent back with" : "How"}</div><div>From</div><div style={{ textAlign: "right" }}>{tab.when}</div>
+        <div className="panel qtable" role="table" aria-label={tab.label}>
+          <div className="tr th" role="row">
+            <div role="columnheader">Ad</div><div role="columnheader">{tab.id === "turn" ? "Needs your attention" : tab.id === "waiting" ? "Sent back with" : "How"}</div><div role="columnheader">From</div><div role="columnheader" style={{ textAlign: "right" }}>{tab.when}</div>
           </div>
           {rows.map((q) => (
-            <Link className="tr" key={q.id} href={`/review/${q.id}`}>
-              <div className="c1">
-                <div className="t">{q.title}</div>
+            <div className="tr link-row" role="row" key={q.id}>
+              <div className="c1" role="cell">
+                <Link className="t row-link" href={`/review/${q.id}`}>{q.title}</Link>
                 <div className="s">{PRODUCT_LABEL[q.product]} · {CHANNEL_LABEL[q.channel]} · version {q.versionNumber}</div>
               </div>
-              <div className="c4 att"><Attention q={q} tab={tab.id} /></div>
-              <div className="c2 s">
+              <div className="c4 att" role="cell"><Attention q={q} tab={tab.id} /></div>
+              <div className="c2 s" role="cell">
                 {q.submitterKind === "affiliate"
                   ? <>{q.submitterOrg} <Badge className={`ml-1 ${BADGE.neutral}`}>Affiliate</Badge></>
                   : <>{q.submitterName} · Marketing</>}
               </div>
-              <div className="c5 wait">{waited(q.since)}</div>
-            </Link>
+              <div className="c5 wait" role="cell">{waited(q.since)}</div>
+            </div>
           ))}
         </div>
       )}

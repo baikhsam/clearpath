@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -44,7 +45,7 @@ export function AppBar({ reviewer, submitters }: { reviewer: string; submitters:
         <span className="muted">Demo · viewing as</span>
         <DropdownMenu onOpenChange={(open) => { if (open) setArmed(false); }}>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="h-9 border-[var(--input)]">{label} <span aria-hidden="true">▾</span></Button>
+            <Button variant="outline" className="h-9 border-[var(--input)]"><span className="role-label">{label}</span><ChevronDown aria-hidden="true" className="opacity-60" /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-64">
             <DropdownMenuLabel>Compliance</DropdownMenuLabel>
