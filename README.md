@@ -267,7 +267,8 @@ pnpm dev
 | Command | What it does |
 |---|---|
 | `pnpm test` | Unit tests: diff, rules, pins, fixes, approve-once-fixed preview, metrics, CSV, and the AI check with a fake client |
-| `pnpm test:int` | Integration tests against Supabase, plus page smoke tests (needs `pnpm dev` running). Resets the demo data |
+| `pnpm check` | Type check, lint, unit tests and a production build |
+| `pnpm test:int` | Integration tests against Supabase, plus page smoke tests (needs `pnpm dev` running). Resets the demo data first and leaves test data behind. Use **Reset demo data** afterwards |
 | `pnpm eval` | Live AI accuracy run: single ads and resubmission pairs, 3 runs each. About 10 cents; `EVAL_REPEATS=1` for a quick pass |
 | `pnpm seed:record` | Re-records the AI results the demo seed replays |
 
